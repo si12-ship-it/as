@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16132a">
+<title>MIMI MAFIA</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<section id="menu" class="scr on">
+  <div class="wrap">
+    <div class="logo">MIMI<span>MAFIA</span></div>
+    <div id="conn"></div>
+    <div id="hero"></div>
+    <input id="nick" maxlength="12" placeholder="닉네임을 입력하세요">
+    <div class="col">
+      <button class="b p" id="quick">⚡ 빠른 게임 시작</button>
+      <button class="b y" id="solo">🤖 AI와 혼자 하기</button>
+      <button class="b" id="mk">🏠 방 만들기</button>
+      <button class="b" id="jn">🔑 방 참가하기</button>
+      <button class="b m" id="cu">🎨 캐릭터 꾸미기</button>
+      <div class="row2"><button class="b" id="ru">📖 게임 설명</button><button class="b" id="st">⚙️ 설정</button></div>
+    </div>
+  </div>
+</section>
+<section id="join" class="scr">
+  <div class="wrap">
+    <h2>방 참가하기</h2>
+    <div class="row2"><input id="code" maxlength="4" placeholder="방 코드 4글자"><button class="b p" id="jgo">참가</button></div>
+    <h3>공개방 <button class="b s" id="rf">새로고침</button></h3>
+    <div id="rooms" class="col"></div>
+    <button class="b" id="jb">← 돌아가기</button>
+  </div>
+</section>
+<section id="play" class="scr">
+  <header id="bar"><div id="ph"></div><div id="tm"></div><button class="b s" id="lv">나가기</button></header>
+  <main>
+    <div><div id="grid" class="grid"></div><div id="ctl"></div></div>
+    <aside>
+      <div id="info" class="panel"></div>
+      <div class="panel"><div id="chat"></div>
+        <form id="cf"><input id="ci" maxlength="120" placeholder="메시지 입력" autocomplete="off"><button class="b p s">전송</button></form>
+        <div id="emos"></div></div>
+    </aside>
+  </main>
+  <div id="gm">
+    <canvas id="cv"></canvas>
+    <div id="hl"><div id="tbar"><i id="tfill"></i><span id="tpct"></span></div><div id="tl"></div></div>
+    <div id="alert"></div>
+    <button class="b s" id="glv">나가기</button>
+    <div id="joy"><i></i></div>
+    <div id="acts">
+      <button class="b" id="bsab">💥 방해</button><button class="b" id="bvent">🕳️ 벤트</button><button class="b" id="bkill">🔪 킬</button><button class="b" id="brep">📢 신고</button><button class="b p" id="buse">✋ 사용</button>
+    </div>
+  </div>
+</section>
+<div id="modal"></div><div id="toast"></div>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="engine.js"></script>
+<script src="local.js"></script>
+<script src="client.js"></script>
+</body></html>
