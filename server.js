@@ -1,17 +1,37 @@
-// MIMI MAFIA 서버: 웹 파일(docs 폴더)을 보내주고, 공용 게임 엔진(docs/engine.js)을 실행해요.
-const express = require('express'), http = require('http'), { Server } = require('socket.io');
-const app = express();
-app.get('/healthz', (_, res) => res.send('ok')); // 호스팅 서비스의 상태 확인용
-app.use(express.static(__dirname + '/docs'));
-const srv = http.createServer(app), io = new Server(srv, { cors: { origin: true, methods: ['GET', 'POST'] } });
-require('./docs/engine.js')(io);
-const PORT = process.env.PORT || 3000;
-srv.listen(PORT, () => {
-  console.log('MIMI MAFIA 서버가 켜졌어요 → http://localhost:' + PORT);
-  [].concat(...Object.values(require('os').networkInterfaces())).filter(i => (i.family === 'IPv4' || i.family === 4) && !i.internal)
-    .forEach(i => console.log('같은 와이파이 친구는 → http://' + i.address + ':' + PORT));
-  if (process.env.OPEN_BROWSER) { // start.bat / start.command 가 켜줘요
-    const u = 'http://localhost:' + PORT, c = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', u]] : process.platform === 'darwin' ? ['open', [u]] : ['xdg-open', [u]];
-    try { require('child_process').spawn(c[0], c[1], { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch (e) {}
-  }
+'use strict';
+/* MIMI MAFIA 서버: docs/ 폴더의 게임 파일을 보여주고, Socket.IO로 실시간 게임을 연결해요. */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { Server } = require('socket.io');
+const attach = require('./docs/engine.js');
+
+const PORT = Number(process.env.PORT) || 3000;
+const ROOT = path.join(__dirname, 'docs');
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.webp': 'image/webp', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8'
+};
+
+const server = http.createServer((req, res) => {
+  let pathname;
+  try { pathname = decodeURIComponent((req.url || '/').split('?')[0]); } catch (_) { res.writeHead(400); res.end('Bad request'); return; }
+  if (pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
+  let file = path.normalize(path.join(ROOT, pathname));
+  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end('Forbidden'); return; }
+  fs.stat(file, (err, stat) => {
+    if (!err && stat.isDirectory()) file = path.join(file, 'index.html');
+    fs.readFile(file, (readErr, data) => {
+      if (readErr) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found'); return; }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      res.end(req.method === 'HEAD' ? undefined : data);
+    });
+  });
 });
+
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, transports: ['websocket', 'polling'] });
+attach(io);
+
+server.listen(PORT, '0.0.0.0', () => console.log('MIMI MAFIA server listening on port ' + PORT));
+process.on('SIGTERM', () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });

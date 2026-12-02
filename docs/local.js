@@ -1,14 +1,65 @@
-// 오프라인 모드: 서버가 없으면 브라우저 안에서 게임 엔진을 직접 돌려요 (AI와 함께 플레이).
-(function () {
-  if ((typeof window.io === 'function' && localStorage.mm_server) || typeof MimiEngine !== 'function') return; // 진짜 서버가 있으면 사용 안 함
-  const srvH = {}, cliH = {}, defer = f => setTimeout(f, 0), fire = (ev, d) => (cliH[ev] || []).forEach(f => f(d));
-  let onConn = null;
-  const io = { on(ev, f) { if (ev === 'connection') onConn = f; }, to() { return { emit: (ev, d) => defer(() => fire(ev, d)) }; } };
-  const s = { id: 'local', data: {}, join() {}, leave() {}, on(ev, f) { srvH[ev] = f; }, emit(ev, d) { defer(() => fire(ev, d)); } };
-  MimiEngine(io); onConn(s);
-  window.localSocket = {
-    connected: true, offline: true,
-    on(ev, f) { (cliH[ev] = cliH[ev] || []).push(f); if (ev === 'connect') defer(() => f()); },
-    emit(ev, ...a) { const h = srvH[ev]; if (h) h(...a); }
+/* Offline transport: the same authoritative engine, entirely in this tab. */
+(function (root) {
+  'use strict';
+  let sequence = 0;
+  root.createMimiLocalSocket = function () {
+    const serverConnections = [];
+    const sockets = new Map();
+    const io = {
+      on(event, fn) { if (event === 'connection') serverConnections.push(fn); return io; },
+      emit(event, data) { sockets.forEach(s => s.emit(event, data)); },
+      to(room) { return { emit(event, data) { sockets.forEach(s => { if (s.rooms.has(room) || s.id === room) s.emit(event, data); }); } }; },
+      sockets: { sockets }
+    };
+    root.MimiEngine.attach(io);
+    const clientHandlers = new Map();
+    const serverHandlers = new Map();
+    const pending = [];
+    const id = 'local-' + (++sequence);
+    let ready = false;
+    const client = {
+      id, connected: true, local: true,
+      on(event, fn) {
+        if (!clientHandlers.has(event)) clientHandlers.set(event, []);
+        clientHandlers.get(event).push(fn);
+        return client;
+      },
+      off(event, fn) {
+        clientHandlers.set(event, (clientHandlers.get(event) || []).filter(f => f !== fn));
+        return client;
+      },
+      emit(event, data) {
+        if (!ready) { pending.push([event, data]); return client; }
+        (serverHandlers.get(event) || []).forEach(fn => fn(data));
+        return client;
+      },
+      disconnect() {
+        client.connected = false;
+        (serverHandlers.get('disconnect') || []).forEach(fn => fn('client disconnect'));
+        sockets.delete(id);
+      }
+    };
+    const server = {
+      id, connected: true, data: {}, rooms: new Set([id]),
+      handshake: { auth: {}, address: 'local' },
+      on(event, fn) {
+        if (!serverHandlers.has(event)) serverHandlers.set(event, []);
+        serverHandlers.get(event).push(fn);
+        return server;
+      },
+      emit(event, data) { queueMicrotask(() => (clientHandlers.get(event) || []).forEach(fn => fn(data))); return server; },
+      join(room) { server.rooms.add(room); },
+      leave(room) { server.rooms.delete(room); },
+      to(room) { return { emit(event, data) { io.to(room).emit(event, data); } }; },
+      disconnect() { client.disconnect(); }
+    };
+    sockets.set(id, server);
+    queueMicrotask(() => {
+      serverConnections.forEach(fn => fn(server));
+      ready = true;
+      (clientHandlers.get('connect') || []).forEach(fn => fn());
+      pending.splice(0).forEach(([e, d]) => client.emit(e, d));
+    });
+    return client;
   };
-})();
+})(window);

@@ -1,322 +1,616 @@
-const $ = s => document.querySelector(s);
-const COL = ['#ffb8c8', '#ffd2a1', '#fff0a0', '#b8f0c0', '#a8e4ff', '#c8c0ff', '#f2b8ff', '#e0e0e8'];
-const MIN = 4, MAP = MimiEngine.MAP, TK = MAP.TASKS;
-const ROLE = { mafia: ['🔪', '마피아', '시민을 몰래 없애고 미션을 방해해요. 벤트로 이동하고, 회의에서는 들키지 않게 연기해요.'], citizen: ['🧸', '시민', '맵을 돌아다니며 미션을 끝내요. 시체를 발견하면 신고하고, 회의에서 마피아를 찾아내요.'] };
-const EMO = { happy: '😊', wow: '😮', think: '🤔', angry: '😠', sad: '😭' };
-const PH = { lobby: '🏠 대기실', play: '🚀 임무 중', talk: '💬 긴급회의 · 토론', vote: '🗳️ 투표', result: '📢 회의 결과', end: '🏆 게임 종료' };
-const tok = sessionStorage.mm_tok || (sessionStorage.mm_tok = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
-let prof = JSON.parse(localStorage.mm_prof || 'null') || { name: '', look: { body: 0, hue: 0, hat: 0, glass: 0 }, calm: false };
-const save = () => localStorage.mm_prof = JSON.stringify(prof);
-const savedServer = (localStorage.mm_server || '').trim().replace(/\/$/, '');
-const isStaticHost = location.protocol === 'file:' || /(^|\\.)github\\.io$/i.test(location.hostname);
-const socket = typeof io === 'function'
-  ? (savedServer ? io(savedServer, { transports: ['websocket', 'polling'] }) : (isStaticHost ? (window.localSocket || null) : io()))
-  : (window.localSocket || null); // 정적 페이지는 서버 주소 설정 전까지 오프라인 모드
-const sOn = (e, f) => socket && socket.on(e, f);
-let S = null, SN = null, seen = 0, shownGid = 0, CUR = {}; const bub = {}, E = {};
-
-/* ---------- pixel characters ---------- */
-const lighten = h => '#' + [1, 3, 5].map(i => Math.round((parseInt(h.substr(i, 2), 16) + 255) / 2).toString(16).padStart(2, '0')).join('');
-const EARS = [
-  [[4, 0, 2, 5, 'b'], [10, 0, 2, 5, 'b'], [5, 1, 1, 3, 'i'], [10, 1, 1, 3, 'i']],
-  [[2, 2, 3, 3, 'b'], [3, 1, 1, 1, 'b'], [11, 2, 3, 3, 'b'], [12, 1, 1, 1, 'b'], [3, 3, 1, 1, 'i'], [12, 3, 1, 1, 'i']],
-  [[2, 2, 3, 3, 'b'], [11, 2, 3, 3, 'b'], [3, 3, 1, 1, 'i'], [12, 3, 1, 1, 'i']],
-  [[3, 2, 3, 3, 'b'], [10, 2, 3, 3, 'b']],
-  [[2, 1, 2, 4, 'b'], [3, 0, 1, 1, 'b'], [12, 1, 2, 4, 'b'], [12, 0, 1, 1, 'b'], [3, 3, 1, 2, 'i'], [12, 3, 1, 2, 'i']],
-  [[7, 1, 1, 3, 'b'], [8, 2, 1, 2, 'b'], [6, 2, 1, 1, 'b']]];
-const HATS = [[],
-  [[7, 0, 2, 1, '#ffe27a'], [7, 1, 2, 1, '#ff8fb1'], [6, 2, 4, 1, '#ff8fb1'], [5, 3, 6, 1, '#ff8fb1'], [4, 4, 8, 1, '#ffe27a']],
-  [[4, 3, 8, 2, '#ffd34a'], [4, 2, 1, 1, '#ffd34a'], [7, 1, 2, 2, '#ffd34a'], [11, 2, 1, 1, '#ffd34a'], [7, 3, 2, 1, '#ff6b6b']],
-  [[5, 2, 6, 1, '#7aa8ff'], [4, 3, 8, 2, '#7aa8ff'], [7, 1, 2, 1, '#ffffff'], [4, 4, 8, 1, '#5b86e0']],
-  [[11, 3, 1, 1, '#ff8fb1'], [13, 3, 1, 1, '#ff8fb1'], [12, 2, 1, 1, '#ff8fb1'], [12, 4, 1, 1, '#ff8fb1'], [12, 3, 1, 1, '#ffe27a']],
-  [[10, 3, 1, 3, '#ff8fb1'], [13, 3, 1, 3, '#ff8fb1'], [11, 3, 2, 3, '#ff5c8a']]];
-const MOUTH = { happy: [[6, 12], [9, 12], [7, 13], [8, 13]], sad: [[6, 13], [9, 13], [7, 12], [8, 12]], angry: [[6, 13], [7, 13], [8, 13], [9, 13]], think: [[7, 13], [8, 13], [9, 12]], sleep: [[7, 13], [8, 13]], wow: [[7, 12], [8, 12], [7, 13], [8, 13]] };
-MOUTH.dead = MOUTH.sad;
-function mimi(l, emo, sz) {
-  const N = 18, g = {}, INK = '#3b2f4a', PK = '#ff8fb1', W = '#ffffff', B = COL[l.hue];
-  const set = (x, y, c) => { x++; y++; if (x >= 0 && y >= 0 && x < N && y < N) g[x + ',' + y] = c; };
-  const rect = (x, y, w, h, c, dy = 0) => { c = c === 'b' ? B : c === 'i' ? '#ffb0c4' : c; for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) set(x + i, y + j + dy, c); };
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (((x - 7.5) / 6.5) ** 2 + ((y - 9.5) / 5.5) ** 2 <= 1) set(x, y, B);
-  for (let y = 10; y < 15; y++) for (let x = 5; x < 11; x++) if (((x - 7.5) / 3.2) ** 2 + ((y - 12) / 2.4) ** 2 <= 1) set(x, y, lighten(B));
-  EARS[l.body].forEach(r => rect(...r)); HATS[l.hat].forEach(r => rect(r[0], r[1], r[2], r[3], r[4], 1));
-  const o = {};
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!g[x + ',' + y] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => g[(x + a) + ',' + (y + b)])) o[x + ',' + y] = INK;
-  Object.assign(g, o);
-  set(3, 11, PK); set(12, 11, PK);
-  if (l.body === 4) { rect(2, 11, 2, 2, W); rect(12, 11, 2, 2, W); }
-  if (l.body === 1) { rect(0, 11, 2, 1, INK); rect(14, 11, 2, 1, INK); }
-  if (l.body === 5) rect(7, 11, 2, 1, '#ffa94d');
-  [4, 10].forEach(x => {
-    if (emo === 'sleep') rect(x, 10, 2, 1, INK);
-    else if (emo === 'dead') { set(x, 9, INK); set(x + 2, 9, INK); set(x + 1, 10, INK); set(x, 11, INK); set(x + 2, 11, INK); }
-    else { rect(x, 9, 2, emo === 'wow' ? 3 : 2, INK); set(x, 9, W); }
-  });
-  if (emo === 'angry') [[3, 7], [4, 8], [12, 7], [11, 8]].forEach(p => set(p[0], p[1], INK));
-  if (emo === 'think') [[10, 7], [11, 7], [12, 6]].forEach(p => set(p[0], p[1], INK));
-  if (emo === 'sad') [[3, 8], [4, 7], [12, 8], [11, 7]].forEach(p => set(p[0], p[1], INK));
-  (MOUTH[emo] || MOUTH.happy).forEach(p => set(p[0], p[1], INK));
-  if (l.glass === 1) { [[3, 8, 4, 1], [3, 11, 4, 1], [3, 9, 1, 2], [6, 9, 1, 2], [9, 8, 4, 1], [9, 11, 4, 1], [9, 9, 1, 2], [12, 9, 1, 2], [7, 9, 2, 1]].forEach(r => rect(r[0], r[1], r[2], r[3], INK)); }
-  if (l.glass === 2) { rect(3, 8, 4, 3, '#2b2236'); rect(9, 8, 4, 3, '#2b2236'); rect(7, 9, 2, 1, INK); }
-  if (l.glass === 3) { rect(3, 8, 4, 3, '#ff6b8b'); rect(9, 8, 4, 3, '#ff6b8b'); rect(3, 8, 4, 1, INK); rect(9, 8, 4, 1, INK); rect(7, 9, 2, 1, INK); }
-  if (emo === 'sleep') [[13, 0], [14, 0], [15, 0], [14, 1], [13, 2], [14, 2], [15, 2]].forEach(p => set(p[0], p[1], '#8a7fff'));
-  let r = ''; for (const k in g) { const [x, y] = k.split(','); r += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${g[k]}"/>`; }
-  return `<svg viewBox="0 0 ${N} ${N}" width="${sz}" height="${sz}" class="mimi" shape-rendering="crispEdges">${r}</svg>`;
-}
-const IMG = {}; // 캔버스용 스프라이트 캐시
-function spr(l, emo) {
-  const k = [l.body, l.hue, l.hat, l.glass, emo].join();
-  if (!IMG[k]) { const i = new Image(); i.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(mimi(l, emo, 18).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); IMG[k] = i; }
-  return IMG[k];
-}
-
-/* ---------- helpers ---------- */
-const em = (ev, d, cb) => { if (!socket || !socket.connected) return noConn(); socket.emit(ev, d, r => { if (r && r.ok === false && r.err) toast(r.err); cb && cb(r); }); };
-const tx = (ev, d) => socket && socket.connected && socket.emit(ev, d); // 게임 중 가벼운 전송 (오류 창 없음)
-function setConn() { const e = $('#conn'), ok = socket && socket.connected; e.className = ok ? 'ok' : ''; e.textContent = ok ? (socket.offline ? '● 오프라인 모드 · AI와 플레이' : '● 서버 연결됨') : socket ? '● 서버에 연결 중…' : '● 서버 없음'; }
-function noConn() { setConn(); modal(`<h2>서버에 연결되지 않았어요</h2><p>MIMI MAFIA는 게임 서버가 필요해요. ${socket ? '잠시 후 다시 시도하거나 서버가 켜져 있는지 확인하세요.' : 'index.html을 파일로 직접 열면 안 되고, 서버를 켠 뒤 주소로 접속해야 해요.'}</p><p>폴더의 <b>start.bat</b>(맥은 <b>start.command</b>)을 더블클릭하면 서버가 켜지고 브라우저가 자동으로 열려요.<br>또는 <b>npm start</b> 후 <b>http://localhost:3000</b> 접속</p><button class="b p" onclick="closeModal()" style="width:100%">확인</button>`); }
-function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
-function go(id) { document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id)); if (id !== 'play') document.body.classList.remove('night'); }
-function modal(h, mount) { const m = $('#modal'); m.innerHTML = `<div class="mc">${h}</div>`; m.onclick = e => { if (e.target === m) closeModal(); }; mount && mount(); }
-function closeModal() { clearInterval(window.mgIv); $('#modal').innerHTML = ''; }
-const me0 = () => ({ tok, name: prof.name, look: prof.look });
-function addMsg(m) {
-  const c = $('#chat'), d = document.createElement('div');
-  if (m.sys) { d.className = 'msg sys'; d.textContent = m.text; }
-  else {
-    d.className = 'msg ' + (m.ch === 'all' ? '' : m.ch);
-    const b = document.createElement('b'); b.textContent = m.name + (m.ch === 'dead' ? ' 👻' : '');
-    const t = document.createElement('span'); t.textContent = (m.text || '') + (m.emo ? ' ' + EMO[m.emo] : '');
-    const i = document.createElement('i'); i.textContent = new Date(m.ts).toTimeString().slice(0, 5);
-    d.append(b, t, i);
-  }
-  c.appendChild(d); c.scrollTop = c.scrollHeight;
-}
-const tname = id => (S.players.find(p => p.id === id) || {}).name || '?';
-
-/* ---------- socket events ---------- */
-sOn('connect', () => { setConn(); seen = 0; $('#chat').innerHTML = ''; socket.emit('rejoin', tok, r => { if (!r.ok && S) { S = null; go('menu'); } }); });
-sOn('disconnect', () => { setConn(); toast('연결이 끊겼어요. 다시 연결 중…'); });
-sOn('connect_error', setConn);
-sOn('state', s => {
-  const pv = S; S = s; if (!$('#play').classList.contains('on')) go('play');
-  if (s.log.length < seen) { seen = 0; $('#chat').innerHTML = ''; }
-  for (; seen < s.log.length; seen++) addMsg({ sys: 1, text: s.log[seen] });
-  if (s.phase === 'play' && (!pv || pv.phase !== 'play')) { sendDir(true); closeModal(); }
-  if (s.phase === 'play' && s.gid !== shownGid) { shownGid = s.gid; splash(); }
-  if (pv && pv.phase === 'play' && s.phase === 'play' && pv.me.alive && !s.me.alive) toast('😵 마피아에게 당했어요! 유령이 되어도 미션을 도울 수 있어요');
-  render();
-});
-sOn('snap', d => {
-  SN = d; const seenIds = new Set();
-  d.ps.forEach(a => { seenIds.add(a[0]); const e = E[a[0]] || (E[a[0]] = { x: a[1], y: a[2] }); e.tx = a[1]; e.ty = a[2]; e.f = a[3]; e.al = a[4]; });
-  Object.keys(E).forEach(k => { if (!seenIds.has(k) && !(S && k === S.me.id)) delete E[k]; });
-  if (S) { const e = E[S.me.id] || (E[S.me.id] = { x: d.x, y: d.y }); e.tx = d.x; e.ty = d.y; e.f = d.f; e.al = S.me.alive ? 1 : 0; }
-});
-sOn('chat', m => { addMsg(m); if (m.emo && S) { bub[m.id] = { emo: m.emo, until: Date.now() + 3000 }; render(); setTimeout(() => S && render(), 3100); } });
-sOn('toast', toast);
-setInterval(() => { const s = S; $('#tm').textContent = s && s.tEnd > Date.now() && ['talk', 'vote', 'result'].includes(s.phase) ? Math.ceil((s.tEnd - Date.now()) / 1000) + 's' : ''; }, 250);
-
-/* ---------- 입력: 키보드 / 조이스틱 ---------- */
-const KEY = {}, JOY = { x: 0, y: 0 }; let lastDir = '';
-function sendDir(force) {
-  const k = (a, b) => (KEY[a] || KEY[b] ? 1 : 0);
-  let x = k('d', 'ArrowRight') - k('a', 'ArrowLeft'), y = k('s', 'ArrowDown') - k('w', 'ArrowUp'); if (!x && !y) { x = JOY.x; y = JOY.y; }
-  const s = x.toFixed(2) + ',' + y.toFixed(2); if (s !== lastDir || force) { lastDir = s; tx('mv', { x, y }); }
-}
-addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || !S || S.phase !== 'play') return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === 'e' || k === ' ') act('use'); else if (k === 'q') act('kill'); else if (k === 'r') act('rep'); else if (k === 'v') act('vent'); else if (k === 'f') act('sab');
-  if (e.key.startsWith('Arrow') || k === ' ') e.preventDefault(); KEY[k] = 1; sendDir();
-});
-addEventListener('keyup', e => { delete KEY[e.key.length === 1 ? e.key.toLowerCase() : e.key]; sendDir(); });
-addEventListener('blur', () => { for (const k in KEY) delete KEY[k]; sendDir(); });
 (function () {
-  const j = $('#joy'), kn = j.firstElementChild;
-  const mv = e => { const r = j.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2), l = Math.hypot(dx, dy) || 1, s = Math.min(1, l);
-    JOY.x = l < .25 ? 0 : dx / l * s; JOY.y = l < .25 ? 0 : dy / l * s; kn.style.transform = `translate(${dx / l * s * 32}px,${dy / l * s * 32}px)`; sendDir(); };
-  j.onpointerdown = e => { j.setPointerCapture(e.pointerId); mv(e); };
-  j.onpointermove = e => { if (e.buttons || e.pointerType === 'touch') mv(e); };
-  j.onpointerup = j.onpointercancel = () => { JOY.x = JOY.y = 0; kn.style.transform = ''; sendDir(); };
-})();
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const html = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const mansionArt = document.querySelector('.mansion-art');
+  if (mansionArt) {
+    const localArt = () => { mansionArt.onerror = null; mansionArt.src = 'assets/mansion.webp'; };
+    mansionArt.onerror = localArt;
+    if (mansionArt.complete && !mansionArt.naturalWidth) localArt();
+  }
+  const palette = ['#e8ac85','#97b7bd','#b398c4','#d99b9e','#d8bd74','#8eae8c','#b0a391','#7b91bd','#ca8c62','#b6bb8a','#ccb7ce','#91bcb0'];
+  const storage = {
+    get(key, fallback) { try { return localStorage.getItem('mimi:' + key) || fallback; } catch (_) { return fallback; } },
+    set(key, val) { try { localStorage.setItem('mimi:' + key, String(val)); } catch (_) { /* Private browsing. */ } }
+  };
+  const tabStorage = {
+    get() { try { return sessionStorage.getItem('mimi:token') || ''; } catch (_) { return ''; } },
+    set(token) { try { sessionStorage.setItem('mimi:token', token); } catch (_) { /* In-memory seat only. */ } }
+  };
+  let color = Math.max(0, Math.min(11, Number(storage.get('color', '0')) || 0));
+  const HATS = [['none', '없음'], ['cap', '야구모자'], ['beanie', '비니'], ['crown', '왕관'], ['party', '고깔'], ['bow', '리본'], ['flower', '꽃']];
+  const EYES = [['none', '없음'], ['glasses', '안경'], ['sun', '선글라스']];
+  const NECKS = [['none', '없음'], ['scarf', '목도리'], ['bowtie', '나비넥타이'], ['bell', '방울']];
+  const SKINS = ['#e8ac85','#97b7bd','#b398c4','#d99b9e','#d8bd74','#8eae8c','#b0a391','#7b91bd','#ca8c62','#b6bb8a','#ccb7ce','#91bcb0','#d46a6a','#6a9fd4','#f2f2ea','#4a4a52'];
+  const ACCENTS = ['#c77a70','#e2c27a','#9aaa7c','#7fb59a','#8fa9d6','#b398c4','#d99b9e','#e8ac85','#f2e7d2','#4a4a52','#d46a6a','#6a9fd4','#e2574c','#f0c65e','#7b91bd','#91bcb0'];
+  const pickOf = (list, v) => list.some(o => o[0] === v) ? v : 'none';
+  let style = { skin: '', hat: 'none', eyes: 'none', neck: 'none', accent: ACCENTS[0] };
+  try { const s = JSON.parse(storage.get('style', '{}')); style = { skin: SKINS.includes(s.skin) ? s.skin : '', hat: pickOf(HATS, s.hat), eyes: pickOf(EYES, s.eyes), neck: pickOf(NECKS, s.neck), accent: ACCENTS.includes(s.accent) ? s.accent : ACCENTS[0] }; } catch (_) { /* default look */ }
+  window.MimiStyle = style; window.MimiStyles = {};
+  const saveStyle = () => { storage.set('style', JSON.stringify(style)); window.MimiStyle = style; };
+  // 서버를 바꾸지 않고 꾸미기를 공유하는 방법: 닉네임 끝에 눈에 안 보이는 글자 2개를 붙여요.
+  const TAG_BASE = 0xE0100, TAG_N = 240;
+  const TAG_RE = /[\u{E0100}-\u{E01EF}]{2}$/u, TAG_ANY = /[\u{E0100}-\u{E01EF}]/gu;
+  const isDefaultStyle = s => !s.skin && s.hat === 'none' && s.eyes === 'none' && s.neck === 'none' && s.accent === ACCENTS[0];
+  function encodeStyle(s) {
+    if (isDefaultStyle(s)) return '';
+    const sk = s.skin ? SKINS.indexOf(s.skin) + 1 : 0;
+    const n = (((sk * HATS.length + HATS.findIndex(o => o[0] === s.hat)) * EYES.length + EYES.findIndex(o => o[0] === s.eyes)) * NECKS.length + NECKS.findIndex(o => o[0] === s.neck)) * 16 + Math.max(0, ACCENTS.indexOf(s.accent));
+    return String.fromCodePoint(TAG_BASE + Math.floor(n / TAG_N), TAG_BASE + n % TAG_N);
+  }
+  function decodeName(raw) {
+    const text = String(raw == null ? '' : raw), m = text.match(TAG_RE);
+    const clean = text.replace(TAG_ANY, '');
+    if (!m) return { name: clean, style: null };
+    const cps = Array.from(m[0]).map(ch => ch.codePointAt(0) - TAG_BASE);
+    let n = cps[0] * TAG_N + cps[1];
+    const accent = n % 16; n = Math.floor(n / 16);
+    const neck = n % NECKS.length; n = Math.floor(n / NECKS.length);
+    const eyes = n % EYES.length; n = Math.floor(n / EYES.length);
+    const hat = n % HATS.length; n = Math.floor(n / HATS.length);
+    if (n > SKINS.length) return { name: clean, style: null };
+    return { name: clean, style: { skin: n ? SKINS[n - 1] : '', hat: HATS[hat][0], eyes: EYES[eyes][0], neck: NECKS[neck][0], accent: ACCENTS[accent] } };
+  }
+  const stripTags = s => typeof s === 'string' ? s.replace(TAG_ANY, '') : s;
+  function cleanSnap(snap) {
+    const styles = {};
+    const fix = p => { if (!p || p.name === undefined) return; const d = decodeName(p.name); p.name = d.name; if (d.style && p.id) styles[p.id] = d.style; };
+    (snap.players || []).forEach(fix); fix(snap.me);
+    const m = snap.meeting;
+    if (m) { if (m.reason) m.reason = stripTags(m.reason); (m.messages || []).forEach(x => { x.name = stripTags(x.name); }); }
+    (snap.messages || []).forEach(x => { x.name = stripTags(x.name); });
+    window.MimiStyles = styles;
+    return snap;
+  }
+  const mineAttr = p => ' data-pid="' + String(p.id).replace(/[^\w-]/g, '') + '"' + (snapshot && snapshot.me && p.id === snapshot.me.id ? ' data-mine="1"' : '');
+  let sound = storage.get('sound', 'false') === 'true';
+  let socket = null;
+  let snapshot = null;
+  let currentPage = 'home';
+  let mapOpen = false;
+  let missionOpen = false;
+  let practiceOpen = false;
+  let renderer = null;
+  let audioContext = null;
+  let toastTimer;
+  let pendingAction = null;
+  let lastPhase = '';
+  let lobbySignature = '';
+  let taskSignature = '';
+  let meetingSignature = '';
+  let chatSignature = '';
+  let frameTime = 0;
+  let repairButtonHeld = false;
+  let lastRepairUse = 0;
+  const keys = new Set();
+  const tips = [
+    '너무 조용한 친구가 있다면… 한 번쯤 의심해 보세요.',
+    '유령이 되어도 끝이 아니에요. 남은 미션으로 친구들을 도와주세요.',
+    '노란 미션 표식을 따라가면 저택에서도 길을 잃지 않아요.',
+    '아무도 보지 않았다고요? 작은 목격자가 있었을지도 몰라요.',
+    '정전이 되면 전기실로! 혼자 움직일 때는 주위를 살펴보세요.',
+    '의심은 신중하게, 투표는 확실하게. 동점이면 모두 살아남아요.'
+  ];
+  let tipIndex = 0;
+  const JOB_NAMES = { doctor: '의사', police: '경찰' };
+  const roleName = p => p.role === 'mafia' ? '마피아' : JOB_NAMES[p.job] || '시민';
+  $('nickname').value = storage.get('name', '미미 탐정');
 
-/* ---------- 미니게임 ---------- */
-function openTask(id, fake) {
-  const t = TK[id]; tx('topen', id); const done = () => { closeModal(); if (!fake) tx('tdone', id); toast(fake ? '😏 미션하는 척 했어요' : '✅ 미션 완료!'); };
-  const hd = `<h2>${t.name}</h2>`, x = `<button class="b s" onclick="closeModal()" style="margin-top:12px">닫기</button>`;
-  if (t.kind === 'seq') {
-    const nums = [1, 2, 3, 4, 5].sort(() => Math.random() - .5); let nx = 1;
-    modal(hd + '<p>1부터 5까지 순서대로 눌러요!</p><div class="opts" id="sq">' + nums.map(n => `<button class="opt big" data-n="${n}">${n}</button>`).join('') + '</div>' + x, () => {
-      $('#sq').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; if (+b.dataset.n === nx) { b.classList.add('on'); b.disabled = true; if (++nx > 5) done(); } else { nx = 1; document.querySelectorAll('#sq .opt').forEach(o => { o.classList.remove('on'); o.disabled = false; }); toast('앗, 처음부터!'); } };
+  function toast(message) {
+    $('toast').textContent = stripTags(String(message));
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3700);
+  }
+  function beep(kind) {
+    if (!sound) return;
+    try {
+      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === 'suspended') audioContext.resume();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(kind === 'success' ? 660 : kind === 'alert' ? 220 : 440, audioContext.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(kind === 'success' ? 990 : 330, audioContext.currentTime + .12);
+      gain.gain.setValueAtTime(.045, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .2);
+      oscillator.connect(gain); gain.connect(audioContext.destination);
+      oscillator.start(); oscillator.stop(audioContext.currentTime + .21);
+    } catch (_) { /* Audio is optional. */ }
+  }
+  function drawAvatar(canvas, index, mine) {
+    if (!canvas || !window.MimiRenderer) return;
+    const pid = canvas.dataset && canvas.dataset.pid, own = mine || (canvas.dataset && canvas.dataset.mine);
+    const st = (pid && window.MimiStyles && window.MimiStyles[pid]) || (own ? window.MimiStyle : null);
+    window.MimiRenderer.drawAvatar(canvas, Number(index) || 0, undefined, st);
+  }
+  function profile() {
+    const tag = encodeStyle(style);
+    const name = Array.from($('nickname').value.replace(TAG_ANY, '').trim()).slice(0, 10).join('') || '미미 탐정';
+    $('nickname').value = name;
+    storage.set('name', name);
+    return { name: name + tag, color };
+  }
+  function stopInput() {
+    keys.clear();
+    repairButtonHeld = false;
+    if (socket && socket.connected) socket.emit('input', { x: 0, y: 0 });
+  }
+  function showPage(page, writeHash = true) {
+    if (!['home', 'journal', 'guide', 'lobby'].includes(page)) page = 'home';
+    currentPage = page;
+    document.querySelectorAll('.page').forEach(el => el.classList.toggle('hidden', el.id !== page + '-page'));
+    document.querySelectorAll('.rail-item').forEach(el => el.classList.toggle('active', el.dataset.page === page));
+    $('app-shell').classList.remove('hidden');
+    $('game-screen').classList.add('hidden');
+    if (writeHash && page !== 'lobby') history.replaceState(null, '', page === 'home' ? location.pathname + location.search : '#' + page);
+    if (page === 'journal') renderJournal();
+    stopInput();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => {
+    if (snapshot && snapshot.phase !== 'lobby' && snapshot.phase !== 'ended') return;
+    showPage(button.dataset.page);
+  }));
+  window.addEventListener('hashchange', () => { if (!snapshot) showPage(location.hash.slice(1) || 'home', false); });
+  $('guide-play').onclick = () => showPage('home');
+  $('next-tip').onclick = () => { tipIndex = (tipIndex + 1) % tips.length; $('tip-text').textContent = tips[tipIndex]; };
+  $('nickname').addEventListener('change', profile);
+
+  function dialog(content) {
+    stopInput();
+    $('dialog-content').innerHTML = content;
+    if (!$('common-dialog').open) $('common-dialog').showModal();
+  }
+  function closeDialog() { $('common-dialog').close(); }
+  $('dialog-close').onclick = closeDialog;
+  $('common-dialog').addEventListener('click', event => { if (event.target === $('common-dialog')) closeDialog(); });
+  function openCustomize() {
+    const row = (key, list) => '<div class="cz-row" data-key="' + key + '">' + list.map(o => '<button type="button" class="cz-opt' + (style[key] === o[0] ? ' on' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>';
+    dialog('<h2 class="dialog-heading">내 캐릭터 꾸미기</h2><canvas class="customize-avatar" id="custom-avatar" width="160" height="144"></canvas>' +
+      '<div class="cz-label">동물 · 기본 색</div><div class="color-options">' + palette.map((c, i) => '<button class="color-swatch ' + (i === color && !style.skin ? 'selected' : '') + '" data-color="' + i + '" style="background:' + c + '" aria-label="캐릭터 색상 ' + (i + 1) + '"></button>').join('') + '</div>' +
+      '<div class="cz-label">털 색 바꾸기</div><div class="cz-sw" id="skin-sw">' + SKINS.map(h => '<button type="button" class="cz-color' + (style.skin === h ? ' on' : '') + '" data-h="' + h + '" style="background:' + h + '" aria-label="털 색 ' + h + '"></button>').join('') + '<button type="button" class="cz-opt" id="skin-reset">기본</button></div>' +
+      '<div class="cz-label">모자</div>' + row('hat', HATS) + '<div class="cz-label">안경</div>' + row('eyes', EYES) + '<div class="cz-label">목</div>' + row('neck', NECKS) +
+      '<div class="cz-label">포인트 색 (모자 · 목)</div><div class="cz-sw" id="accent-sw">' + ACCENTS.map(h => '<button type="button" class="cz-color' + (style.accent === h ? ' on' : '') + '" data-h="' + h + '" style="background:' + h + '" aria-label="포인트 색 ' + h + '"></button>').join('') + '</div>' +
+      '<p class="cz-note">친구들 화면에도 보여요! (친구도 이번 업데이트를 적용해야 해요. 닉네임은 10글자까지예요.)</p>' +
+      '<button class="btn btn-primary dialog-action" id="save-character">이 친구로 할게요 ' + icon('check') + '</button>');
+    const redraw = () => { drawAvatar($('custom-avatar'), color, true); drawAvatar($('profile-avatar'), color, true); };
+    const syncSwatches = () => $('dialog-content').querySelectorAll('[data-color]').forEach(b => b.classList.toggle('selected', !style.skin && Number(b.dataset.color) === color));
+    redraw();
+    $('dialog-content').querySelectorAll('[data-color]').forEach(button => button.onclick = () => {
+      color = Number(button.dataset.color); storage.set('color', color); style.skin = ''; saveStyle();
+      syncSwatches(); syncSkin(); redraw(); beep('click');
     });
-  } else if (t.kind === 'time') {
-    let p = 0, d = 1.6; const lo = 38 + Math.random() * 14;
-    modal(hd + '<p>막대가 초록 칸에 있을 때 눌러요!</p><div class="tbar2"><div class="zone" style="left:' + lo + '%"></div><i id="mk"></i></div><button class="b p" id="st2" style="width:100%">멈춰!</button>' + x, () => {
-      window.mgIv = setInterval(() => { p += d; if (p > 96 || p < 0) d = -d; $('#mk').style.left = p + '%'; }, 16);
-      $('#st2').onclick = () => { if (p >= lo - 2 && p <= lo + 20) done(); else toast('아쉬워요, 다시!'); };
-    });
-  } else {
-    let v = 0;
-    modal(hd + '<p>버튼을 꾹 누르고 있어요!</p><div class="tbar2"><i id="hf" class="fill"></i></div><button class="b p" id="hb" style="width:100%">꾹 누르기</button>' + x, () => {
-      const b = $('#hb'); let on = 0; window.mgIv = setInterval(() => { v = on ? v + 1.1 : Math.max(0, v - 2); $('#hf').style.width = Math.min(100, v) + '%'; if (v >= 100) done(); }, 30);
-      b.onpointerdown = () => on = 1; b.onpointerup = b.onpointerleave = b.onpointercancel = () => on = 0;
+    const syncSkin = () => $('skin-sw').querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', b.dataset.h === style.skin));
+    $('skin-sw').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { style.skin = b.dataset.h; saveStyle(); syncSkin(); syncSwatches(); redraw(); beep('click'); });
+    $('skin-reset').onclick = () => { style.skin = ''; saveStyle(); syncSkin(); syncSwatches(); redraw(); beep('click'); };
+    $('accent-sw').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { style.accent = b.dataset.h; saveStyle(); $('accent-sw').querySelectorAll('[data-h]').forEach(x => x.classList.toggle('on', x === b)); redraw(); beep('click'); });
+    $('dialog-content').querySelectorAll('.cz-row').forEach(rowEl => rowEl.querySelectorAll('[data-v]').forEach(button => button.onclick = () => {
+      style[rowEl.dataset.key] = button.dataset.v; saveStyle();
+      rowEl.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b === button)); redraw(); beep('click');
+    }));
+    $('save-character').onclick = closeDialog;
+  }
+  $('customize-btn').onclick = openCustomize;
+  function syncSound() {
+    $('sound-btn').style.opacity = sound ? '1' : '.5';
+    $('sound-btn').setAttribute('aria-pressed', String(sound));
+    $('sound-btn').title = sound ? '효과음 끄기' : '효과음 켜기';
+    storage.set('sound', sound);
+  }
+  $('sound-btn').onclick = () => { sound = !sound; syncSound(); beep('click'); toast(sound ? '효과음을 켰어요.' : '효과음을 껐어요.'); };
+  $('settings-btn').onclick = () => {
+    dialog('<div class="eyebrow">YOUR LITTLE PREFERENCES</div><h2 class="dialog-heading">편안하게 즐겨요.</h2><label class="toggle-row">작은 효과음<input id="sound-toggle" type="checkbox" ' + (sound ? 'checked' : '') + '></label><label class="toggle-row">미션 목록 표시<input id="tasks-toggle" type="checkbox" ' + (storage.get('tasks', 'true') === 'true' ? 'checked' : '') + '></label><p class="settings-note">현재 연결: ' + (socket && socket.local ? '이 기기 안에서 AI와 플레이 (오프라인)' : '현재 페이지의 Socket.IO 서버') + '<br>계정 없이 플레이하며, 게임 방은 서버 메모리에 저장돼요.<br>사용자 Render 서버의 설정은 변경하지 않았습니다.</p><button class="btn btn-primary dialog-action" id="save-settings">저장하기</button>');
+    $('save-settings').onclick = () => {
+      sound = $('sound-toggle').checked; syncSound();
+      storage.set('tasks', $('tasks-toggle').checked);
+      $('task-list').classList.toggle('hidden', !$('tasks-toggle').checked);
+      closeDialog();
+    };
+  };
+  syncSound();
+  drawAvatar($('profile-avatar'), color, true);
+
+  function renderJournal() {
+    if (!window.MimiMissions || !window.MimiWorld) return;
+    const rooms = window.MimiWorld.rooms;
+    if ($('room-filter').options.length === 1) rooms.forEach(r => $('room-filter').add(new Option(r.name, r.id)));
+    const query = $('mission-search').value.trim().toLowerCase();
+    const room = $('room-filter').value;
+    const missions = window.MimiMissions.filter(m => (room === 'all' || m.room === room) && (m.title + m.description).toLowerCase().includes(query));
+    const symbols = ['◇', '⌘', '✦', '◈', '⌁', '⊹', '⊞', '◉'];
+    $('mission-grid').innerHTML = missions.map(m => '<button class="mission-card" data-mission="' + m.id + '"><span class="mission-card-number">NO. ' + String(m.id + 1).padStart(2, '0') + '</span><span class="mission-card-icon">' + symbols[m.id % symbols.length] + '</span><strong>' + html(m.title) + '</strong><small>' + html((rooms.find(r => r.id === m.room) || {}).name || m.room) + '</small><span class="practice-label">미리 연습하기 ' + icon('arrow') + '</span></button>').join('') || '<p class="empty-message">해당하는 미션이 없어요. 다른 단서로 찾아볼까요?</p>';
+    $('mission-grid').querySelectorAll('[data-mission]').forEach(button => button.onclick = () => {
+      practiceOpen = true;
+      window.MimiGames.open(Number(button.dataset.mission), () => { practiceOpen = false; beep('success'); toast('연습 완료! 저택에서도 멋지게 해낼 거예요.'); }, () => { practiceOpen = false; });
     });
   }
-}
-function sabMenu() {
-  modal(`<h2>💥 방해 공작</h2><div class="col"><button class="b" id="sl">🔦 정전<br><small>시민의 시야가 좁아져요</small></button><button class="b" id="sr">☢️ 원자로 위기<br><small>35초 안에 못 고치면 마피아 승리!</small></button><button class="b s" onclick="closeModal()">취소</button></div>`, () => {
-    $('#sl').onclick = () => { tx('sab', 'lights'); closeModal(); }; $('#sr').onclick = () => { tx('sab', 'reactor'); closeModal(); }; });
-}
-function act(n) {
-  if (!S || S.phase !== 'play' || !SN || $('#modal').innerHTML) return; const c = CUR[n]; if (!c) return;
-  if (n === 'use') { if (c.t === 'fix') tx('fix', c.k); else if (c.t === 'emg') tx('emg'); else openTask(c.id, c.t === 'fake'); }
-  else if (n === 'sab') sabMenu(); else tx(n === 'rep' ? 'report' : n);
-}
-['use', 'kill', 'rep', 'vent', 'sab'].forEach(n => $('#b' + n).onclick = () => act(n));
-$('#glv').onclick = () => { tx('leave'); S = null; go('menu'); };
-function splash() {
-  const m = S.me, r = ROLE[m.role], mates = S.players.filter(p => p.role === 'mafia' && p.id !== m.id).map(p => p.name).join(', ');
-  modal(`<div class="role r-${m.role}" style="font-size:22px;text-align:center">${r[0]} 나는 ${r[1]}</div><p>${r[2]}</p>${m.role === 'mafia' ? `<p>동료: <b>${mates || '없음'}</b></p>` : ''}<p style="color:var(--mut);font-size:13px">이동: WASD / 방향키 · 사용: E · 킬: Q · 신고: R · 벤트: V · 방해: F</p><button class="b p" style="width:100%" onclick="closeModal()">시작!</button>`);
-  const g = shownGid; setTimeout(() => { if (shownGid === g && $('.mc .role')) closeModal(); }, 5000);
-}
+  $('mission-search').addEventListener('input', renderJournal);
+  $('room-filter').addEventListener('change', renderJournal);
 
-/* ---------- 게임 화면 (캔버스) ---------- */
-const cvs = $('#cv'), cx = cvs.getContext('2d'), dk = document.createElement('canvas'), dx = dk.getContext('2d');
-function fit() { cvs.width = dk.width = innerWidth; cvs.height = dk.height = innerHeight; }
-addEventListener('resize', fit); fit();
-const near = (o, r) => SN && Math.hypot(o.x - SN.x, o.y - SN.y) < r;
-function hud() {
-  const m = S.me, maf = m.role === 'mafia', ok = m.alive, c = {};
-  $('#tfill').style.width = Math.round(SN.prog * 100) + '%'; $('#tpct').textContent = '미션 ' + Math.round(SN.prog * 100) + '%';
-  const myT = m.tasks.filter(t => !t.done);
-  if (SN.sab && ok && !maf) for (const k of SN.sab.type === 'lights' ? ['lights'] : ['r1', 'r2']) if (near(MAP.FIX[k], 60)) c.use = { t: 'fix', k, l: '🔧 수리' };
-  if (!c.use && !maf) { const t = myT.find(t => near(TK[t.id], 60)); if (t) c.use = { t: 'task', id: t.id, l: '✋ ' + TK[t.id].name }; }
-  if (!c.use && maf && ok) { const t = TK.find(t => near(t, 60)); if (t) c.use = { t: 'fake', id: t.id, l: '😏 미션 척하기' }; }
-  if (!c.use && ok && m.emg > 0 && near(MAP.EMG, 70)) c.use = { t: 'emg', l: '🚨 긴급회의' };
-  if (ok && SN.bs.some(b => near({ x: b[1], y: b[2] }, 120))) c.rep = 1;
-  if (maf && ok) {
-    if (SN.ps.some(a => a[4] && !(S.players.find(p => p.id === a[0]) || {}).role && near({ x: a[1], y: a[2] }, 80)) && !SN.kcd) c.kill = 1;
-    if (MAP.VENTS.some(v => near(v, 60))) c.vent = 1; if (!SN.sab && !SN.scd) c.sab = 1;
+  function emit(event, data) {
+    if (!socket || !socket.connected) { toast('서버에 연결 중이에요. 잠시만 기다려 주세요.'); return; }
+    beep('click');
+    socket.emit(event, data || {});
   }
-  CUR = c;
-  const set = (id, show, on, label) => { const b = $('#b' + id); b.style.display = show ? '' : 'none'; b.disabled = !on; if (label) b.textContent = label; };
-  set('use', ok || myT.length, !!c.use, c.use ? c.use.l : '✋ 사용'); set('rep', ok, !!c.rep); set('kill', maf && ok, !!c.kill, '🔪 ' + (SN.kcd || '킬')); set('vent', maf && ok, !!c.vent);
-  set('sab', maf && ok, !!c.sab, '💥 ' + (SN.sab ? '진행 중' : SN.scd || '방해'));
-  const tl = (maf ? '<b>🔪 마피아</b><br>시민을 없애고 방해하세요!<br><small>미션 척하기로 연기도 해요 😏</small>' : (ok ? '' : '<b>👻 유령</b><br>') + '<b>내 미션</b><br>' + m.tasks.map(t => `${t.done ? '✅' : '⬜'} ${TK[t.id].name} <small>(${MAP.ROOMS[TK[t.id].room].n})</small>`).join('<br>'));
-  if (hud.tl !== tl) $('#tl').innerHTML = hud.tl = tl;
-  const s = SN.sab, al = !s ? '' : s.type === 'lights' ? '🔦 정전! 전기실 패널을 고쳐요 (시야가 좁아졌어요)' : `☢️ 원자로 위기! ${s.left}초 · 원자로 ${s.a ? '✅' : '⚠️'} / 엔진실 ${s.b ? '✅' : '⚠️'} 를 동시에 눌러요`;
-  if (hud.al !== al) { $('#alert').textContent = hud.al = al; $('#alert').style.display = al ? 'block' : 'none'; }
-}
-function draw() {
-  const W = cvs.width, H = cvs.height, m = S.me, me = E[m.id], t = Date.now(), maf = m.role === 'mafia'; if (!me) return;
-  for (const k in E) { const e = E[k]; e.x += (e.tx - e.x) * .35; e.y += (e.ty - e.y) * .35; }
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#07050f'; cx.fillRect(0, 0, W, H);
-  cx.translate(Math.round(W / 2 - me.x), Math.round(H / 2 - me.y)); cx.imageSmoothingEnabled = false;
-  const R = MAP.RECTS, nr = MAP.ROOMS.length;
-  cx.fillStyle = '#120f26'; R.forEach(r => cx.fillRect(r[0] - 10, r[1] - 10, r[2] - r[0] + 20, r[3] - r[1] + 20)); // 벽
-  cx.fillStyle = '#332d5c'; R.forEach((r, i) => i >= nr && cx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]));
-  R.forEach((r, i) => { if (i >= nr) return; cx.fillStyle = '#463f7a'; cx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); cx.strokeStyle = '#ffffff10'; cx.lineWidth = 2; cx.beginPath();
-    for (let x = r[0] + 60; x < r[2]; x += 60) { cx.moveTo(x, r[1]); cx.lineTo(x, r[3]); } for (let y = r[1] + 60; y < r[3]; y += 60) { cx.moveTo(r[0], y); cx.lineTo(r[2], y); } cx.stroke(); });
-  cx.font = 'bold 20px Galmuri11,monospace'; cx.textAlign = 'center'; cx.fillStyle = '#ffffff30'; MAP.ROOMS.forEach(r => cx.fillText(r.n, r.x, r.y - 100));
-  const pulse = .5 + .5 * Math.sin(t / 220), box = (o, c, ch) => { cx.fillStyle = '#07050f'; cx.fillRect(o.x - 15, o.y - 15, 30, 30); cx.fillStyle = c; cx.fillRect(o.x - 12, o.y - 12, 24, 24); cx.fillStyle = '#07050f'; cx.font = 'bold 18px monospace'; cx.fillText(ch, o.x, o.y + 6); };
-  MAP.VENTS.forEach(v => { cx.fillStyle = '#07050f'; cx.fillRect(v.x - 18, v.y - 12, 36, 24); cx.fillStyle = '#4a4466'; for (let i = 0; i < 4; i++) cx.fillRect(v.x - 14, v.y - 9 + i * 5, 28, 2); });
-  const mine = new Set(m.tasks.filter(x => !x.done).map(x => x.id));
-  TK.forEach(o => { if (maf) box(o, '#a89a4a', '!'); else if (mine.has(o.id)) box(o, pulse > .5 ? '#ffd75e' : '#ffefa0', '!'); });
-  box(MAP.EMG, '#ff5a6e', '!');
-  if (SN.sab) (SN.sab.type === 'lights' ? ['lights'] : ['r1', 'r2']).forEach(k => box(MAP.FIX[k], (k === 'r1' ? SN.sab.a : k === 'r2' ? SN.sab.b : 0) ? '#7fd9b3' : pulse > .5 ? '#ff4d4d' : '#ffb0b0', '!'));
-  SN.bs.forEach(b => { const e = S.players.find(p => p.id === b[0]); if (!e) return; cx.save(); cx.translate(b[1], b[2] - 6); cx.rotate(1.57); cx.drawImage(spr(e.look, 'dead'), -23, -23, 46, 46); cx.restore(); });
-  const ents = Object.keys(E).map(id => ({ id, e: E[id], p: S.players.find(p => p.id === id) })).filter(o => o.p).sort((a, b) => a.e.y - b.e.y);
-  ents.forEach(({ id, e, p }) => {
-    const ghost = !e.al, bb = bub[id], emo = bb && bb.until > t ? bb.emo : ghost ? 'sleep' : 'happy';
-    cx.globalAlpha = ghost ? .45 : 1; cx.fillStyle = '#0006'; cx.beginPath(); cx.ellipse(e.x, e.y + 2, 17, 6, 0, 0, 6.3); cx.fill();
-    cx.save(); cx.translate(e.x, e.y - 40); if (e.f < 0) { cx.scale(-1, 1); } cx.drawImage(spr(p.look, emo), -23, 0, 46, 46); cx.restore();
-    cx.font = 'bold 13px Galmuri11,monospace'; cx.fillStyle = p.role === 'mafia' ? '#ff7f9c' : '#ece8ff'; cx.strokeStyle = '#07050f'; cx.lineWidth = 3;
-    const nm = (p.bot ? '🤖' : '') + p.name + (id === m.id ? ' (나)' : ''); cx.strokeText(nm, e.x, e.y - 46); cx.fillText(nm, e.x, e.y - 46); cx.globalAlpha = 1;
-  });
-  cx.setTransform(1, 0, 0, 1, 0, 0);
-  if (m.alive && SN.vr < 1e4) { // 시야 제한: 어둠 위에 내 주변만 구멍 뚫기
-    dx.globalCompositeOperation = 'source-over'; dx.clearRect(0, 0, W, H); dx.fillStyle = 'rgba(5,3,15,.94)'; dx.fillRect(0, 0, W, H);
-    dx.globalCompositeOperation = 'destination-out'; const g = dx.createRadialGradient(W / 2, H / 2, SN.vr * .5, W / 2, H / 2, SN.vr);
-    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); dx.fillStyle = g; dx.fillRect(0, 0, W, H); cx.drawImage(dk, 0, 0);
+  function enterAction(type, extra) {
+    const data = { ...profile(), ...(extra || {}) };
+    if (!socket) { pendingAction = [type, data]; toast('연결을 준비하고 있어요.'); return; }
+    emit(type, data);
   }
-  if (SN.sab && SN.sab.type === 'reactor') { cx.fillStyle = `rgba(255,30,30,${.06 + .1 * pulse})`; cx.fillRect(0, 0, W, H); }
-  const s = .09, ox = W - MAP.W * s - 12, oy = 56; // 미니맵
-  cx.globalAlpha = .85; cx.fillStyle = '#07050f'; cx.fillRect(ox - 4, oy - 4, MAP.W * s + 8, MAP.H * s + 8); cx.fillStyle = '#6b5ca8'; R.forEach(r => cx.fillRect(ox + r[0] * s, oy + r[1] * s, (r[2] - r[0]) * s, (r[3] - r[1]) * s));
-  const dot = (o, c, z) => { cx.fillStyle = c; cx.fillRect(ox + o.x * s - z / 2, oy + o.y * s - z / 2, z, z); };
-  if (!maf) m.tasks.filter(x => !x.done).forEach(x => dot(TK[x.id], '#ffd75e', 5));
-  if (SN.sab) (SN.sab.type === 'lights' ? ['lights'] : ['r1', 'r2']).forEach(k => pulse > .5 && dot(MAP.FIX[k], '#ff4d4d', 8));
-  dot(me, '#7fd9b3', 6); cx.globalAlpha = 1;
-}
-(function frame() { requestAnimationFrame(frame); if (S && S.phase === 'play' && SN) { draw(); hud(); } })();
+  $('quick-btn').onclick = () => enterAction('quick');
+  $('solo-btn').onclick = () => enterAction('create', { solo: true, public: false });
+  $('create-btn').onclick = () => {
+    dialog('<div class="eyebrow">SEND AN INVITATION</div><h2 class="dialog-heading">새로운 비밀의 시작.</h2><p class="dialog-desc">친구들에게 방 코드를 알려주세요. 최소 4명부터 플레이할 수 있으며, AI로 빈자리를 채울 수 있어요.</p>' + (socket && socket.local ? '<p class="offline-notice">오프라인 상태예요. 이 방에는 다른 기기가 접속할 수 없어요. 온라인 플레이는 게임 파일을 적용한 서버 주소에서 열어주세요.</p>' : '') + '<label class="toggle-row">빠른 게임 목록에 공개<input id="public-room" type="checkbox" checked></label><button class="btn btn-primary dialog-action" id="confirm-create">방 만들기 ' + icon('arrow') + '</button>');
+    $('confirm-create').onclick = () => { const isPublic = $('public-room').checked; closeDialog(); enterAction('create', { solo: false, public: isPublic }); };
+  };
+  $('join-btn').onclick = () => {
+    if (socket && socket.local) { toast('오프라인에서는 코드 참가를 할 수 없어요. 서버 주소에서 열어주세요.'); return; }
+    dialog('<div class="eyebrow">YOU HAVE BEEN INVITED</div><h2 class="dialog-heading">초대장을 받으셨나요?</h2><p class="dialog-desc">친구와 같은 서버 주소에 접속한 뒤, 방 코드를 입력하세요.</p><label class="dialog-field" for="join-code">초대 코드</label><input class="dialog-input" id="join-code" maxlength="8" placeholder="ABCDEF" autocomplete="off" spellcheck="false"><button class="btn btn-primary dialog-action" id="confirm-join">저택에 들어가기 ' + icon('arrow') + '</button>');
+    const join = () => { const code = $('join-code').value.trim().toUpperCase(); if (!code) { toast('초대 코드를 입력해 주세요.'); return; } closeDialog(); enterAction('join', { code }); };
+    $('confirm-join').onclick = join;
+    $('join-code').onkeydown = event => { if (event.key === 'Enter') join(); };
+    $('join-code').focus();
+  };
+  $('add-ai').onclick = () => emit('addAI');
+  $('remove-ai').onclick = () => emit('removeAI');
+  $('start-btn').onclick = () => emit('start');
+  function leaveRoom(notify = true) {
+    stopInput();
+    if (socket && notify !== false) socket.emit('leave', {});
+    if (window.MimiGames) window.MimiGames.close();
+    missionOpen = false; mapOpen = false; snapshot = null; lastPhase = ''; lobbySignature = ''; taskSignature = ''; meetingSignature = ''; chatSignature = '';
+    if ($('common-dialog').open) closeDialog();
+    $('meeting-overlay').classList.add('hidden'); $('end-overlay').classList.add('hidden');
+    showPage('home');
+  }
+  $('leave-lobby').onclick = leaveRoom;
+  $('game-leave').onclick = () => {
+    dialog('<div class="eyebrow">LEAVING SO SOON?</div><h2 class="dialog-heading">저택을 떠날까요?</h2><p class="dialog-desc">진행 중인 게임을 떠나면 이번 추리에는 돌아오지 못할 수 있어요.</p><div class="dialog-choice"><button class="btn btn-outline" id="cancel-leave">계속 플레이</button><button class="btn btn-primary" id="confirm-leave">나가기</button></div>');
+    $('cancel-leave').onclick = closeDialog; $('confirm-leave').onclick = () => { closeDialog(); leaveRoom(); };
+  };
+  $('copy-code').onclick = async () => {
+    if (!snapshot) return;
+    try { await navigator.clipboard.writeText(snapshot.code); toast('방 코드를 복사했어요: ' + snapshot.code); }
+    catch (_) { toast('친구에게 알려주세요: ' + snapshot.code); }
+  };
+  $('return-lobby').onclick = () => emit('lobby');
+  const endLeave = document.createElement('button');
+  endLeave.className = 'text-button end-leave';
+  endLeave.textContent = '방을 나가고 처음으로';
+  endLeave.onclick = () => leaveRoom();
+  $('return-lobby').insertAdjacentElement('afterend', endLeave);
 
-/* ---------- 대기실 / 회의 화면 ---------- */
-function emoOf(q) {
-  const b = bub[q.id]; if (b && b.until > Date.now() && q.alive) return b.emo;
-  if (!q.alive) return 'dead'; const s = S;
-  if (s.phase === 'vote') return 'think'; if (s.phase === 'end') return (q.role === 'mafia') === (s.winner === '마피아') ? 'happy' : 'sad';
-  return s.phase === 'lobby' && !q.ready && q.id !== s.host ? 'wow' : 'happy';
-}
-const canPick = q => S.phase === 'vote' && S.me.alive && q.alive && q.id !== S.me.id;
-function render() {
-  const s = S, m = s.me, ph = s.phase, host = s.host === m.id;
-  $('#play').classList.toggle('g', ph === 'play');
-  $('#ph').textContent = ph === 'lobby' ? PH.lobby + ' · 코드 ' + s.code : PH[ph]; if (ph === 'play') return;
-  const sel = m.vote;
-  $('#grid').innerHTML = s.players.map(q => {
-    const v = s.players.filter(x => x.vote === q.id).length;
-    const st = q.left ? '떠남' : !q.conn ? '연결 끊김…' : ph === 'lobby' ? (q.id === s.host || q.ready ? '준비 완료 ✅' : '대기 중') : ph === 'end' && q.role ? ROLE[q.role][0] + ' ' + ROLE[q.role][1] : !q.alive ? '탈락 👻' : ph === 'vote' ? (q.voted ? '투표함 ✅' : '고민 중…') : '생존';
-    return `<div class="pc ${q.alive ? '' : 'dead'} ${canPick(q) ? 'pick' : ''} ${sel === q.id ? 'sel' : ''}" data-id="${q.id}">${v ? `<span class="badge">🗳 ${v}</span>` : ''}${mimi(q.look, emoOf(q), 84)}<div class="nm">${q.bot ? '🤖 ' : ''}${q.name}${q.id === s.host ? ' 👑' : ''}${q.id === m.id ? ' (나)' : ''}</div><div class="st">${st}${ph === 'result' && q.vote === 'skip' ? ' · 기권' : ''}</div></div>`;
-  }).join('');
-  document.querySelectorAll('.pc.pick').forEach(e => e.onclick = () => em('vote', e.dataset.id));
-  let h = '';
-  if (ph === 'lobby') h = `<div class="role r-win">참가자 ${s.players.length}/${s.max} · ${s.pub ? '공개방' : '비공개방'}</div>${socket.offline ? '<p>오프라인 모드예요. 🤖 AI와 함께 즐겨요!</p>' : '<p>방 코드 <b>' + s.code + '</b> 를 친구에게 알려주세요.</p>'}<p>${MIN}명 이상 모이고 모두 준비하면 방장이 시작할 수 있어요. 사람이 모자라면 방장이 🤖 AI를 추가할 수 있어요.</p>`;
-  else {
-    const r = ROLE[m.role]; h = `<div class="role r-${m.role}">${r[0]} 나는 ${r[1]}</div>`;
-    if (m.role === 'mafia') h += `<p>동료: ${s.players.filter(p => p.role === 'mafia' && p.id !== m.id).map(p => p.name).join(', ') || '없음'}</p>`;
-    if (ph === 'end') h = `<div class="role r-win">🏆 ${s.winner} 팀 승리!</div><p>${s.why || ''}</p><p>내 직업은 ${r[1]}였어요. 모든 직업이 공개되었어요.</p>`;
-    else {
-      if (s.meet) h += `<p>📢 ${tname(s.meet.caller)} 님이 ${s.meet.kind === 'body' ? '<b>' + s.meet.victim + '</b> 님의 시체를 신고했어요!' : '긴급회의를 열었어요!'}</p>`;
-      if (ph === 'talk') h += '<p>' + (m.alive ? '누가 수상한지 이야기해요. 곧 투표가 시작돼요.' : '👻 유령이라 투표할 수 없어요. 유령끼리만 대화해요.') + '</p>';
-      else if (ph === 'vote') h += '<p>' + (m.alive ? '쫓아낼 친구를 눌러 투표하세요. 확신이 없으면 기권!' : '👻 유령은 투표할 수 없어요.') + '</p>';
-      else if (ph === 'result') h += `<div class="role r-win">${s.ej && s.ej.name ? '🚀 ' + s.ej.name + ' 님이 쫓겨났어요' : '아무도 쫓겨나지 않았어요'}</div>${s.ej && s.ej.name ? '<p>' + (s.ej.mafia ? '🔪 마피아였어요!' : '마피아가 아니었어요…') + '</p>' : ''}`;
+  function renderLobby(snap) {
+    if (currentPage !== 'lobby' || $('app-shell').classList.contains('hidden')) showPage('lobby', false);
+    const players = snap.players || [];
+    const signature = JSON.stringify([players.map(p => [p.id, p.name, p.color, p.bot]), snap.host, snap.me.id]);
+    if (signature !== lobbySignature) {
+      lobbySignature = signature;
+      $('lobby-count').textContent = players.length + ' / 12';
+      $('lobby-players').innerHTML = players.map(p => '<div class="lobby-player' + (p.id === snap.me.id ? ' me' : '') + '">' + (p.id === snap.host ? '<span class="host-badge">👑 방장</span>' : '') + '<canvas width="120" height="108" data-avatar="' + p.color + '"' + mineAttr(p) + '></canvas><i class="stand"></i><strong>' + html(p.name) + '</strong><small>' + (p.id === snap.me.id ? '나' : p.bot ? 'AI 친구' : '탐정') + '</small></div>').join('') + Array.from({ length: Math.max(0, 8 - players.length) }, () => '<div class="lobby-player lobby-empty"><span>+</span><small>빈자리</small></div>').join('');
+      $('lobby-players').querySelectorAll('[data-avatar]').forEach(c => drawAvatar(c, c.dataset.avatar));
+      $('mafia-count').textContent = Math.max(1, Math.floor(players.length / 4)) + '명';
+      if ($('job-count')) $('job-count').textContent = players.length >= 6 ? '의사 · 경찰' : players.length >= 5 ? '의사' : '없음';
+    }
+    $('copy-code').textContent = snap.code;
+    $('room-share-note').textContent = socket && socket.local ? '오프라인 AI 방 · 다른 기기는 접속할 수 없어요.' : '같은 서버에 접속한 친구에게 코드를 알려주세요.';
+    const host = snap.host === snap.me.id;
+    $('start-btn').disabled = !host || players.length < 4;
+    $('add-ai').disabled = !host || players.length >= 12;
+    $('remove-ai').disabled = !host || !players.some(p => p.bot);
+    $('lobby-status').textContent = !host ? '방장이 저택의 문을 열기를 기다려요.' : players.length < 4 ? '4명 이상 모이면 시작할 수 있어요. AI를 초대해 보세요.' : '모두 준비되었어요. 저택의 문을 열어주세요.';
+  }
+  function gameUI(snap) {
+    const wasHidden = $('game-screen').classList.contains('hidden');
+    $('app-shell').classList.add('hidden'); $('game-screen').classList.remove('hidden');
+    if (wasHidden) renderer.resize();
+    const me = snap.me;
+    $('game-room').textContent = 'ROOM ' + snap.code + (socket && socket.local ? ' · OFFLINE' : ' · ONLINE');
+    const progress = Math.round((snap.progress || 0) * 100);
+    $('progress-label').textContent = progress + '%'; $('progress-fill').style.width = progress + '%';
+    $('role-label').textContent = (me.alive === false ? '유령 · ' : '') + roleName(me);
+    $('role-label').classList.toggle('mafia', me.role === 'mafia');
+    $('role-label').classList.toggle('doctor', me.job === 'doctor');
+    $('role-label').classList.toggle('police', me.job === 'police');
+    $('ghost-label').classList.toggle('hidden', me.alive !== false);
+    const tasks = me.tasks || []; const done = me.done || [];
+    $('task-count').textContent = done.length + ' / ' + tasks.length;
+    const signature = JSON.stringify([tasks, done, me.role, me.job]);
+    if (taskSignature !== signature) {
+      taskSignature = signature;
+      const left = tasks.filter(id => !done.includes(id));
+      $('task-list').innerHTML = left.map(id => {
+        const mission = window.MimiMissions.find(m => m.id === id);
+        if (!mission) return '';
+        return '<button type="button" class="task-item" data-task-id="' + id + '"><span>' + html(mission.title) + '</span></button>';
+      }).join('') + (tasks.length && !left.length ? '<p class="task-clear">모든 임무 완료! ✨</p>' : '');
+      $('task-list').querySelectorAll('[data-task-id]').forEach(item => item.addEventListener('click', () => action('use')));
+    }
+    $('task-list').classList.toggle('hidden', storage.get('tasks', 'true') !== 'true');
+    const mafia = me.role === 'mafia' && me.alive !== false;
+    ['kill-btn', 'vent-btn', 'sabotage-btn'].forEach(id => $(id).classList.toggle('hidden', !mafia));
+    const cooldown = Math.ceil(me.killCooldown || 0);
+    $('kill-btn').disabled = cooldown > 0;
+    $('kill-btn').querySelector('strong').textContent = cooldown > 0 ? cooldown + '초' : '킬';
+    const room = window.MimiWorld.roomAt(me.x, me.y);
+    $('game-location').textContent = room ? (typeof room === 'string' ? room : room.name) : '저택 복도';
+    $('sabotage-alert').classList.toggle('hidden', !snap.sabotage);
+    if (snap.sabotage) $('sabotage-alert').textContent = snap.sabotage === 'lights' ? '정전! 전기실 패널에서 E를 눌러 복구하세요.' : '원자로 위기 · ' + Math.max(0, Math.ceil(snap.sabotageLeft || 0)) + '초 · 보일러실·작업실에서 두 명이 E / 사용 버튼을 꾹 누르세요!';
+  }
+  const ROLE_INTRO = {
+    mafia: { icon: '🔪', name: '마피아', cls: 'mafia', lines: ['시민들 몰래 한 명씩 탈락시키세요.', 'Q 킬 · V 벤트 · F 방해를 쓸 수 있어요.', '미션은 연기일 뿐! 들키지 마세요.'] },
+    doctor: { icon: '💊', name: '의사', cls: 'doctor', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [살리기]로 보호해요.', '살린 친구는 다음 회의 전까지 마피아가 공격해도 한 번은 죽지 않아요.'] },
+    police: { icon: '🔍', name: '경찰', cls: 'police', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [조사]하면 힌트를 받아요.', '힌트는 틀릴 수도 있으니 잘 판단하세요.'] },
+    citizen: { icon: '🧑', name: '시민', cls: 'citizen', lines: ['저택의 미션 12개를 완수하세요.', '수상한 친구를 보면 신고하고 투표해요.', '마피아를 모두 찾아내면 승리!'] }
+  };
+  let roleTimer = 0;
+  const roleOpen = () => !$('role-overlay').classList.contains('hidden');
+  function hideRoleIntro() { clearInterval(roleTimer); $('role-overlay').classList.add('hidden'); }
+  function showRoleIntro(snap) {
+    const me = snap.me, key = me.role === 'mafia' ? 'mafia' : me.job || 'citizen', info = ROLE_INTRO[key];
+    const mates = me.role === 'mafia' ? snap.players.filter(p => p.role === 'mafia' && p.id !== me.id).map(p => html(p.name)) : [];
+    let left = 10;
+    $('role-overlay').innerHTML = '<section class="role-card ' + info.cls + '"><div class="role-small">당신의 역할은</div><div class="role-icon">' + info.icon + '</div><h2 class="role-name">' + info.name + '</h2>' +
+      '<ul class="role-lines">' + info.lines.map(l => '<li>' + l + '</li>').join('') + '</ul>' +
+      (mates.length ? '<p class="role-mates">🤝 동료 마피아: <b>' + mates.join(', ') + '</b></p>' : '') +
+      '<button type="button" class="b role-ok" id="role-ok">확인했어요 <small>(<span id="role-left">' + left + '</span>초)</small></button></section>';
+    $('role-overlay').classList.remove('hidden');
+    stopInput();
+    $('role-ok').onclick = hideRoleIntro; $('role-ok').focus();
+    clearInterval(roleTimer);
+    roleTimer = setInterval(() => { left -= 1; const el = $('role-left'); if (el) el.textContent = left; if (left <= 0) hideRoleIntro(); }, 1000);
+  }
+  // 서버 규칙(능력을 먼저 써야 투표 가능)은 그대로 두고, 클라이언트가 자동으로 능력을 먼저 보내 줘요.
+  function castVote(target) {
+    const me = snapshot && snapshot.me;
+    if (me && me.job && !me.pick && me.alive !== false) {
+      const alive = snapshot.players.filter(p => p.alive !== false);
+      const other = alive.find(p => p.id !== me.id);
+      const pickId = me.job === 'doctor' ? me.id : (target !== 'skip' && target !== me.id ? target : other && other.id);
+      if (pickId) emit('pick', { target: pickId });
+    }
+    emit('vote', { target });
+  }
+  function renderMeeting(snap) {
+    const active = snap.phase === 'discussion' || snap.phase === 'voting';
+    $('meeting-overlay').classList.toggle('hidden', !active);
+    if (!active || !snap.meeting) return;
+    const meeting = snap.meeting;
+    $('meeting-title').textContent = snap.phase === 'voting' ? '🗳️ 투표 · 누가 수상한가요?' : '💬 긴급회의 · 토론';
+    $('meeting-timer').textContent = Math.max(0, Math.ceil(meeting.remaining || 0));
+    $('meeting-reason').textContent = meeting.reason || '저택에 숨은 마피아를 찾아주세요.';
+    const votes = meeting.votes || {};
+    const voted = votes[snap.me.id];
+    const job = snap.me.job || null, alive = snap.me.alive !== false, myPick = snap.me.pick || null, hint = snap.me.hint || null;
+    const canAbility = snap.phase === 'voting' && alive && !!job && !myPick;
+    const abilityTip = job === 'doctor' ? '💊 살리고 싶은 친구 아래 [살리기]를 눌러요.' : '🔍 조사하고 싶은 친구 아래 [조사]를 눌러요.';
+    $('vote-help').textContent = !alive ? '유령 채팅은 유령 친구들에게만 보여요.' : snap.phase === 'discussion' ? (job ? '25초간 단서를 나눠요. 투표 때 능력도 쓸 수 있어요.' : '25초간 단서를 나누고, 이어서 투표해요.') : voted ? '투표를 마쳤어요. 다른 친구들을 기다려요.' : '의심스러운 친구를 눌러 투표하거나 기권하세요.' + (canAbility ? ' ' + abilityTip : '');
+    $('skip-vote').disabled = snap.phase !== 'voting' || !alive || !!voted;
+    const pickedPlayer = myPick ? snap.players.find(p => p.id === myPick) : null;
+    const box = $('ability-box') || document.createElement('div');
+    if (alive && job && snap.phase === 'voting') {
+      const toneIcon = { warn: '⚠️', calm: '🍀', unsure: '❔' };
+      box.className = 'ability-box ' + job;
+      box.innerHTML = job === 'doctor'
+        ? '<b>💊 의사</b><span>' + (pickedPlayer ? html(pickedPlayer.name) + ' 님을 보호해요. 다음 회의 전까지 마피아의 공격을 한 번 막아줘요.' : '투표하면 능력이 자동으로 쓰여요. 원하면 먼저 카드 아래 버튼으로 대상을 고르세요.') + '</span>'
+        : '<b>🔍 경찰</b><span>' + (pickedPlayer && hint ? html(pickedPlayer.name) + ' 님: ' + (toneIcon[hint.tone] || '❔') + ' ' + html(hint.text) + ' <small>(힌트는 틀릴 수도 있어요)</small>' : '투표하면 능력이 자동으로 쓰여요. 원하면 먼저 카드 아래 버튼으로 대상을 고르세요.') + '</span>';
+    } else { box.className = 'ability-box hidden'; box.innerHTML = ''; }
+    const signature = JSON.stringify([snap.phase, snap.players.map(p => [p.id, p.name, p.color, p.alive]), voted, votes, canAbility, myPick]);
+    if (signature !== meetingSignature) {
+      meetingSignature = signature;
+      const blocked = p => snap.phase !== 'voting' || !alive || p.alive === false || !!voted;
+      const abilityLabel = job === 'doctor' ? '💊 살리기' : '🔍 조사';
+      $('vote-players').innerHTML = snap.players.map(p => {
+        const status = p.alive === false ? '탈락 👻' : myPick === p.id ? (job === 'doctor' ? '보호 대상 💊' : '조사 대상 🔍') : voted === p.id ? '나의 선택 ✅' : snap.phase === 'voting' && votes[p.id] !== undefined ? '투표함' : p.id === snap.me.id ? '나' : '추리 중';
+        const ability = canAbility && p.alive !== false && !(job === 'police' && p.id === snap.me.id) ? '<button type="button" class="vp-ability ' + job + '" data-pick="' + html(p.id) + '">' + abilityLabel + '</button>' : '';
+        return '<div class="vp-wrap"><button type="button" class="vote-player ' + (p.alive === false ? 'dead' : '') + (voted === p.id ? ' chosen' : '') + (myPick === p.id ? ' picked' : '') + '" data-vote="' + html(p.id) + '" ' + (blocked(p) ? 'disabled' : '') + '><canvas width="100" height="90" data-avatar="' + p.color + '"' + mineAttr(p) + '></canvas><span><strong>' + html(p.name) + '</strong><small>' + status + '</small></span></button>' + ability + '</div>';
+      }).join('');
+      $('vote-players').querySelectorAll('[data-avatar]').forEach(cv => drawAvatar(cv, cv.dataset.avatar));
+      $('vote-players').querySelectorAll('[data-vote]').forEach(b => b.onclick = () => castVote(b.dataset.vote));
+      $('vote-players').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => emit('pick', { target: b.dataset.pick }));
+    }
+    const messages = meeting.messages || [];
+    const nextChatSignature = JSON.stringify(messages);
+    if (nextChatSignature !== chatSignature) {
+      chatSignature = nextChatSignature;
+      const box = $('chat-messages'); const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 50;
+      box.innerHTML = messages.map(m => '<div class="chat-line ' + (m.ghost ? 'ghost' : '') + '"><b>' + html(m.name) + (m.ghost ? ' · 유령' : '') + '</b>' + html(m.text) + '</div>').join('');
+      if (bottom) box.scrollTop = box.scrollHeight;
+    }
+    $('chat-input').placeholder = snap.me.alive === false ? '유령 친구들과 이야기해요' : '어디에서 누구를 봤나요?';
+  }
+  $('chat-form').onsubmit = event => {
+    event.preventDefault(); const text = $('chat-input').value.trim();
+    if (text) { emit('chat', { text }); $('chat-input').value = ''; }
+  };
+  $('skip-vote').onclick = () => castVote('skip');
+  function renderEnded(snap) {
+    $('end-overlay').classList.remove('hidden');
+    $('winner-title').textContent = snap.winner === 'mafia' ? '마피아의 승리!' : '시민의 승리!';
+    $('winner-desc').textContent = snap.winner === 'mafia' ? '마지막까지 숨겨진 비밀. 다음에는 알아챌 수 있을까요?' : '작은 단서들이 모여, 저택의 비밀을 밝혀냈어요.';
+    $('reveal-players').innerHTML = snap.players.map(p => '<div class="reveal-player"><canvas width="120" height="108" data-avatar="' + p.color + '"' + mineAttr(p) + '></canvas><b>' + html(p.name) + '</b><small class="' + (p.role === 'mafia' ? 'mafia' : p.job || '') + '">' + roleName(p) + '</small></div>').join('');
+    $('reveal-players').querySelectorAll('[data-avatar]').forEach(c => drawAvatar(c, c.dataset.avatar));
+  }
+  function handleSnapshot(snap) {
+    if (!snap || !snap.me) return;
+    snap = cleanSnap(snap);
+    if (snapshot && snapshot.code === snap.code && snap.seq && snapshot.seq && snap.seq < snapshot.seq) return;
+    const previousPhase = lastPhase;
+    snapshot = snap;
+    lastPhase = snap.phase;
+    if (snap.phase === 'lobby') {
+      $('end-overlay').classList.add('hidden'); $('meeting-overlay').classList.add('hidden'); renderLobby(snap);
+    } else {
+      gameUI(snap); renderMeeting(snap);
+      if (snap.phase === 'ended' && previousPhase !== 'ended') { hideRoleIntro(); stopInput(); window.MimiGames.close(); missionOpen = false; renderEnded(snap); beep('success'); }
+      if (snap.phase === 'ended') {
+        const host = snap.host === snap.me.id;
+        $('return-lobby').disabled = !host;
+        $('return-lobby').textContent = host ? '대기실로 돌아가기' : '방장이 다음 게임을 준비하고 있어요';
+      }
+      if (snap.phase === 'playing' && previousPhase === 'lobby') {
+        taskSignature = ''; renderer.resize(); beep('success');
+        showRoleIntro(snap);
+      }
+      if (['discussion', 'voting'].includes(snap.phase) && previousPhase === 'playing') { hideRoleIntro(); stopInput(); window.MimiGames.close(); missionOpen = false; beep('alert'); }
     }
   }
-  $('#info').innerHTML = h;
-  const mp = s.players.find(p => p.id === m.id) || {}, n = s.players.length; let c = '';
-  if (ph === 'lobby') c = host ? `<button class="b p" id="go" ${n >= MIN && s.players.every(p => p.conn && (p.id === s.host || p.ready)) ? '' : 'disabled'}>게임 시작 (${n}명 · 최소 ${MIN}명)</button><button class="b m s" id="ab" ${n >= s.max ? 'disabled' : ''}>🤖 AI 추가</button><button class="b s" id="rb" ${s.players.some(p => p.bot) ? '' : 'disabled'}>AI 제거</button>` : `<button class="b ${mp.ready ? '' : 'm'}" id="rd">${mp.ready ? '준비 취소' : '준비 완료!'}</button>`;
-  else if (ph === 'vote' && m.alive) c = '<button class="b" id="sk">기권하기</button>';
-  else if (ph === 'end') c = '<button class="b p" id="bk">대기실로 돌아가기</button>';
-  $('#ctl').innerHTML = c;
-  const on = (id, f) => $('#' + id) && ($('#' + id).onclick = f);
-  on('go', () => em('start')); on('ab', () => em('addbot')); on('rb', () => em('rmbot')); on('rd', () => em('ready')); on('sk', () => em('vote', 'skip')); on('bk', () => em('back'));
-}
-$('#emos').innerHTML = Object.entries(EMO).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
-$('#emos').onclick = e => { const b = e.target.closest('button'); if (b) em('chat', { emo: b.dataset.k }); };
-$('#cf').onsubmit = e => { e.preventDefault(); const t = $('#ci').value.trim(); if (t) { em('chat', { text: t }); $('#ci').value = ''; } };
-$('#lv').onclick = () => { em('leave'); S = null; go('menu'); };
 
-/* ---------- menu ---------- */
-function heroRefresh() { $('#hero').innerHTML = mimi(prof.look, 'happy', 120); $('#nick').value = prof.name; document.body.classList.toggle('calm', !!prof.calm); }
-$('#nick').oninput = e => { prof.name = e.target.value.slice(0, 12); save(); };
-$('#quick').onclick = () => em('quick', me0());
-$('#solo').onclick = () => em('solo', me0());
-$('#mk').onclick = () => modal(`<h2>🏠 방 만들기</h2><p>최대 인원: <b id="mv">8</b>명</p><input type="range" id="mx" min="4" max="12" value="8"><p><label><input type="checkbox" id="pb" checked style="width:auto"> 공개방 (목록에 표시)</label></p><div class="row2"><button class="b" id="x">취소</button><button class="b p" id="ok">만들기</button></div>`, () => {
-  $('#mx').oninput = e => $('#mv').textContent = e.target.value; $('#x').onclick = closeModal;
-  $('#ok').onclick = () => { em('create', { ...me0(), max: +$('#mx').value, pub: $('#pb').checked }); closeModal(); }; });
-function loadRooms() { em('list', null, rs => { $('#rooms').innerHTML = rs && rs.length ? rs.map(r => `<button class="b" data-c="${r.code}">${r.code} · ${r.host || ''} · ${r.n}/${r.max}명</button>`).join('') : '<p style="color:#9a8fa0">열려 있는 공개방이 없어요</p>'; }); }
-$('#jn').onclick = () => { go('join'); loadRooms(); };
-$('#rf').onclick = loadRooms; $('#jb').onclick = () => go('menu');
-$('#jgo').onclick = () => em('join', { ...me0(), code: $('#code').value });
-$('#rooms').onclick = e => { const b = e.target.closest('button'); if (b) em('join', { ...me0(), code: b.dataset.c }); };
-$('#cu').onclick = () => {
-  const t = { ...prof.look }, N = ['토끼', '고양이', '곰', '개구리', '여우', '병아리'], H = ['없음', '파티', '왕관', '비니', '꽃', '리본'], G = ['없음', '동그란', '선글라스', '별'];
-  const draw = () => modal(`<h2>🎨 캐릭터 꾸미기</h2><div style="display:flex;justify-content:center">${mimi(t, 'happy', 120)}</div><p>모양</p><div class="opts">${N.map((n, i) => `<button class="opt ${t.body === i ? 'on' : ''}" data-k="body" data-v="${i}">${n}</button>`).join('')}</div><p>색상</p><div class="opts">${COL.map((c, i) => `<div class="sw ${t.hue === i ? 'on' : ''}" style="background:${c}" data-k="hue" data-v="${i}"></div>`).join('')}</div><p>모자</p><div class="opts">${H.map((n, i) => `<button class="opt ${t.hat === i ? 'on' : ''}" data-k="hat" data-v="${i}">${n}</button>`).join('')}</div><p>안경</p><div class="opts">${G.map((n, i) => `<button class="opt ${t.glass === i ? 'on' : ''}" data-k="glass" data-v="${i}">${n}</button>`).join('')}</div><button class="b p" id="sv" style="width:100%">저장</button>`, () => {
-    $('.mc').onclick = e => { const o = e.target.closest('[data-k]'); if (o) { t[o.dataset.k] = +o.dataset.v; draw(); } };
-    $('#sv').onclick = () => { prof.look = t; save(); heroRefresh(); closeModal(); }; });
-  draw();
-};
-$('#ru').onclick = () => modal(`<h2>📖 게임 설명</h2><ul><li><b>🧸 시민</b>: 맵을 돌아다니며 미션(노란 ! 표시)을 해요. 모두의 미션 게이지가 100%가 되면 승리!</li><li><b>🔪 마피아</b>: 가까이 있는 시민을 킬(Q)하고, 벤트(V)로 몰래 이동하고, 방해 공작(F)으로 정전·원자로 위기를 일으켜요.</li><li><b>📢 시체 신고(R) / 🚨 긴급회의</b>: 회의에서 토론하고 투표로 한 명을 쫓아내요. 마피아를 전부 찾으면 시민 승리!</li><li><b>🔦 정전</b>: 시민 시야가 좁아져요. 전기실 패널을 고쳐요.</li><li><b>☢️ 원자로 위기</b>: 35초 안에 원자로와 엔진실의 패널을 <b>동시에</b> 눌러야 해요.</li><li><b>👻 유령</b>: 죽어도 벽을 통과하며 미션을 계속할 수 있어요.</li></ul><p>조작: 이동 WASD/방향키(모바일은 조이스틱) · 사용 E/Space · 킬 Q · 신고 R · 벤트 V · 방해 F</p><p>마피아 수가 시민 수 이상이 되면 마피아 승리예요.</p><button class="b p" onclick="closeModal()" style="width:100%">닫기</button>`);
-$('#st').onclick = () => modal(`<h2>⚙️ 설정</h2><p><label><input type="checkbox" id="ca" style="width:auto" ${prof.calm ? 'checked' : ''}> 애니메이션 줄이기</label></p><p>온라인 서버 주소 (Render 주소)</p><input id="serverUrl" placeholder="https://mimi-mafia-xxxx.onrender.com" value="${(localStorage.mm_server || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" style="margin-bottom:10px"><button class="b p" id="saveServer" style="width:100%;margin-bottom:10px">서버 주소 저장 후 새로고침</button><button class="b" id="rs" style="width:100%;margin-bottom:10px">내 정보 초기화</button><button class="b" onclick="closeModal()" style="width:100%">닫기</button>`, () => {
-  $('#ca').onchange = e => { prof.calm = e.target.checked; save(); heroRefresh(); };
-  $('#saveServer').onclick = () => { const v = $('#serverUrl').value.trim().replace(/\/$/, ''); if (v && !/^https?:\/\//i.test(v)) return toast('서버 주소는 https:// 또는 http://로 시작해야 해요'); localStorage.mm_server = v; location.reload(); };
-  $('#rs').onclick = () => { prof = { name: '', look: { body: 0, hue: 0, hat: 0, glass: 0 }, calm: false }; save(); heroRefresh(); closeModal(); }; });
-heroRefresh(); setConn();
+  function bindSocket(transport) {
+    socket = transport;
+    socket.on('connect', () => {
+      $('connection-tag').innerHTML = '<i></i>' + (socket.local ? '오프라인 · AI 모드' : '온라인 서버 연결됨');
+      socket.emit('hello', { token: tabStorage.get(), ...profile() });
+      if (pendingAction) { const [e, d] = pendingAction; pendingAction = null; setTimeout(() => emit(e, d), 80); }
+    });
+    socket.on('welcome', data => {
+      if (data && data.token) tabStorage.set(data.token);
+      if (data && data.room === null && snapshot) {
+        leaveRoom(false);
+        toast('이전 방을 복구할 수 없어요. 새 방에서 다시 시작해 주세요.');
+      }
+    });
+    socket.on('snap', handleSnapshot);
+    socket.on('notice', message => toast(typeof message === 'string' ? message : message.text || '저택에서 새로운 소식이 왔어요.'));
+    socket.on('errorMsg', message => toast(typeof message === 'string' ? message : message.text || '요청을 처리하지 못했어요.'));
+    socket.on('mission', data => {
+      if (!snapshot || snapshot.phase !== 'playing' || missionOpen) return;
+      const id = typeof data === 'number' ? data : data.id;
+      missionOpen = true; stopInput();
+      const opened = window.MimiGames && window.MimiGames.open(id, () => {
+        missionOpen = false; emit('missionDone', { id }); beep('success'); toast('미션 완료! 한 걸음 더 가까워졌어요.');
+      }, () => { missionOpen = false; });
+      if (!opened) { missionOpen = false; toast('미니게임을 불러오지 못했어요. 다시 가까이에서 눌러 주세요.'); }
+    });
+    socket.on('disconnect', () => {
+      stopInput(); $('connection-tag').innerHTML = '<i style="background:#bd8561"></i>다시 연결 중';
+      if (snapshot) toast('연결이 끊겼어요. 같은 자리로 다시 연결하고 있어요.');
+    });
+  }
+  function startLocal() {
+    if (socket && socket.connected) return;
+    if (socket) socket.disconnect();
+    bindSocket(window.createMimiLocalSocket());
+  }
+  function connect() {
+    if (location.protocol === 'file:') { startLocal(); return; }
+    const script = document.createElement('script'); script.src = '/socket.io/socket.io.js';
+    script.onerror = startLocal;
+    script.onload = () => {
+      if (!window.io) { startLocal(); return; }
+      const transport = window.io({ timeout: 4000, reconnection: true, reconnectionDelay: 800, reconnectionDelayMax: 4000, transports: ['websocket', 'polling'] });
+      bindSocket(transport);
+      let initial = true;
+      transport.on('connect', () => { initial = false; });
+      transport.on('connect_error', () => { if (initial && !snapshot) { initial = false; transport.disconnect(); startLocal(); } });
+    };
+    document.head.appendChild(script);
+  }
+
+  function action(event) {
+    if (!snapshot || snapshot.phase !== 'playing' || missionOpen || roleOpen() || $('common-dialog').open) return;
+    if (event === 'sabotage') {
+      dialog('<div class="eyebrow">A LITTLE CHAOS</div><h2 class="dialog-heading">어떤 비밀을 꾸밀까요?</h2><p class="dialog-desc">시민의 시선을 다른 곳으로 돌려보세요.</p><div class="dialog-choice"><button class="btn btn-outline" id="lights-sabotage">정전</button><button class="btn btn-primary" id="reactor-sabotage">원자로 위기</button></div>');
+      $('lights-sabotage').onclick = () => { closeDialog(); emit('sabotage', { type: 'lights' }); };
+      $('reactor-sabotage').onclick = () => { closeDialog(); emit('sabotage', { type: 'reactor' }); };
+      return;
+    }
+    emit(event);
+  }
+  function toggleMap() { if (snapshot && snapshot.phase === 'playing') { mapOpen = !mapOpen; stopInput(); } }
+  $('map-btn').onclick = toggleMap;
+  $('use-btn').onclick = () => action('use'); $('kill-btn').onclick = () => action('kill'); $('report-btn').onclick = () => action('report'); $('vent-btn').onclick = () => action('vent'); $('sabotage-btn').onclick = () => action('sabotage');
+  $('use-btn').addEventListener('pointerdown', event => {
+    repairButtonHeld = true;
+    if (event.pointerId !== undefined) $('use-btn').setPointerCapture(event.pointerId);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(event => $('use-btn').addEventListener(event, () => { repairButtonHeld = false; }));
+  const moveKeys = ['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
+  const keyActions = { e: 'use', ' ': 'use', q: 'kill', r: 'report', v: 'vent', f: 'sabotage' };
+  document.addEventListener('keydown', event => {
+    const key = event.key.toLowerCase();
+    if (roleOpen()) { if (['enter', ' ', 'e', 'escape'].includes(key)) { event.preventDefault(); hideRoleIntro(); } return; }
+    if (['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName) || missionOpen || practiceOpen || $('common-dialog').open) return;
+    if (!snapshot || snapshot.phase !== 'playing') return;
+    if (moveKeys.includes(key) || keyActions[key] || key === 'm') event.preventDefault();
+    if (moveKeys.includes(key) && !mapOpen) keys.add(key);
+    if ((key === 'e' || key === ' ') && snapshot.sabotage) keys.add(key);
+    if (event.repeat) return;
+    if (key === 'm') toggleMap();
+    else if (keyActions[key]) action(keyActions[key]);
+    else if (key === 'escape' && mapOpen) mapOpen = false;
+  });
+  document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+  window.addEventListener('blur', stopInput);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
+  let lastCanvasUse = 0;
+  function canvasPoint(event) {
+    const canvas = $('game-canvas'), rect = canvas.getBoundingClientRect();
+    const sx = (event.clientX - rect.left) * (canvas.width / (rect.width || 1));
+    const sy = (event.clientY - rect.top) * (canvas.height / (rect.height || 1));
+    const offset = renderer && renderer._screenOffset ? renderer._screenOffset : { x: canvas.width / 2, y: canvas.height / 2 };
+    const zoom = renderer && renderer.zoom ? renderer.zoom : 1;
+    return { x: (sx - offset.x) / zoom, y: (sy - offset.y) / zoom };
+  }
+  $('game-canvas').addEventListener('click', event => {
+    if (!snapshot || snapshot.phase !== 'playing' || missionOpen || mapOpen || roleOpen() || $('common-dialog').open || Date.now() - lastCanvasUse < 350) return;
+    const me = snapshot.me, point = canvasPoint(event);
+    if (!me || me.alive === false) return;
+    const world = window.MimiWorld || {}, stations = Array.isArray(world.stations) ? world.stations : [];
+    const allowed = me.role === 'mafia' ? stations : stations.filter(s => (me.tasks || []).map(String).includes(String(s.id)) && !(me.done || []).map(String).includes(String(s.id)));
+    // Do not require a pixel-perfect click on the prop. The server remains authoritative,
+    // while a click anywhere on the nearby task area behaves like the Among Us use button.
+    const clicked = allowed.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    const systems = world.systems || {};
+    const panel = (snapshot.sabotage === 'lights' && systems.lights ? [systems.lights] : snapshot.sabotage === 'reactor' ? (systems.reactor || []) : []).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    if ((clicked && Math.hypot(clicked.x - me.x, clicked.y - me.y) <= 130) || (panel && Math.hypot(panel.x - me.x, panel.y - me.y) <= 130)) {
+      lastCanvasUse = Date.now();
+      action('use');
+    }
+  });
+  // Inputs are sent at a steady 30Hz; render-side anticipation masks network quantization.
+  let lastInput = '';
+  setInterval(() => {
+    if (!snapshot || snapshot.phase !== 'playing' || !socket || !socket.connected) return;
+    if (snapshot.sabotage && snapshot.me.alive !== false && !missionOpen && !$('common-dialog').open && !mapOpen && (repairButtonHeld || keys.has('e') || keys.has(' ')) && Date.now() - lastRepairUse > 400) {
+      const systems = window.MimiWorld.systems;
+      const panels = snapshot.sabotage === 'lights' ? [systems.lights] : systems.reactor;
+      if (panels.some(p => Math.hypot(p.x - snapshot.me.x, p.y - snapshot.me.y) <= 100)) {
+        socket.emit('use', {});
+        lastRepairUse = Date.now();
+      }
+    }
+    let x = 0; let y = 0;
+    if (!missionOpen && !$('common-dialog').open && !mapOpen) {
+      x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+      y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    }
+    const signature = x + ':' + y;
+    if (signature !== lastInput || x || y) { socket.emit('input', { x, y }); lastInput = signature; }
+  }, 32);
+  renderer = new window.MimiRenderer($('game-canvas'));
+  window.addEventListener('resize', () => renderer.resize());
+  function frame(time) {
+    if (snapshot && !$('game-screen').classList.contains('hidden')) {
+      const dt = Math.min(.06, (time - frameTime) / 1000 || 0);
+      const drawSnap = { ...snapshot, me: { ...snapshot.me } };
+      // Predict one snapshot interval at most; the server remains the referee.
+      if (snapshot.phase === 'playing' && !missionOpen && !mapOpen && !roleOpen() && !$('common-dialog').open) {
+        const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+        const y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+        const norm = Math.hypot(x, y) || 1;
+        const lead = Math.min(.055, Math.max(0, (Date.now() - (snapshot.time || Date.now())) / 1000));
+        const px = drawSnap.me.x + x / norm * 195 * lead;
+        const py = drawSnap.me.y + y / norm * 195 * lead;
+        if (window.MimiWorld.walkable(px, py, snapshot.me.alive === false)) { drawSnap.me.x = px; drawSnap.me.y = py; }
+      }
+      renderer.draw(drawSnap, { map: mapOpen, dt });
+    }
+    frameTime = time; requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  showPage(location.hash.slice(1) || 'home', false);
+  connect();
+})();
