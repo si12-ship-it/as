@@ -738,26 +738,26 @@
         const delta = Math.hypot(p.x - pos.lastX, p.y - pos.lastY);
         if (delta > .2) { pos.movedAt = now; if (Math.abs(p.x - pos.lastX) > .3) pos.facing = p.x > pos.lastX ? 1 : -1; }
         pos.lastX = p.x; pos.lastY = p.y;
-        // Linear interpolation across one snapshot interval: steady motion instead of 14 Hz stepping.
-        if (pos.toX === undefined) { pos.toX = p.x; pos.toY = p.y; pos.fromX = p.x; pos.fromY = p.y; pos.t0 = now; pos.dur = 80; }
-        if (p.x !== pos.toX || p.y !== pos.toY) {
-          const gap = now - pos.t0;
-          if (gap > 20 && gap < 400) pos.dur = pos.dur * .7 + Math.max(50, Math.min(140, gap)) * 1.08 * .3;
-          if (this.reducedMotion || Math.hypot(p.x - pos.x, p.y - pos.y) > 160) { pos.x = p.x; pos.y = p.y; pos.fromX = p.x; pos.fromY = p.y; }
-          else { pos.fromX = pos.x; pos.fromY = pos.y; }
-          pos.toX = p.x; pos.toY = p.y; pos.t0 = now;
-        }
-        const rawK = Math.min(1, Math.max(0, (now - pos.t0) / pos.dur));
-        const k = rawK * rawK * (3 - 2 * rawK);
-        pos.x = pos.fromX + (pos.toX - pos.fromX) * k; pos.y = pos.fromY + (pos.toY - pos.fromY) * k;
-        // The local player is client-predicted every animation frame, so use a
-        // critically-damped visual follow instead of restarting snapshot interpolation.
         if (self) {
-          // 로컬 캐릭터는 입력 예측 좌표를 더 빠르게 따라가도록 해
-          // 서버 스냅샷(약 70ms) 사이에서 생기는 고무줄 같은 움직임을 줄여요.
-          const follow = 1 - Math.exp(-dt / 20);
-          pos.x += (p.x - pos.x) * follow;
-          pos.y += (p.y - pos.y) * follow;
+          // 로컬 플레이어는 클라이언트 예측 좌표를 그대로 사용합니다.
+          // 스냅샷 보간과 추가 추적 보정을 겹치면 입력이 늦게 반영되므로
+          // 다른 플레이어에게만 스냅샷 보간을 적용합니다.
+          pos.x = p.x; pos.y = p.y;
+          pos.fromX = p.x; pos.fromY = p.y;
+          pos.toX = p.x; pos.toY = p.y; pos.t0 = now;
+        } else {
+          // 원격 플레이어는 서버 스냅샷 사이를 부드럽게 보간합니다.
+          if (pos.toX === undefined) { pos.toX = p.x; pos.toY = p.y; pos.fromX = p.x; pos.fromY = p.y; pos.t0 = now; pos.dur = 80; }
+          if (p.x !== pos.toX || p.y !== pos.toY) {
+            const gap = now - pos.t0;
+            if (gap > 20 && gap < 400) pos.dur = pos.dur * .7 + Math.max(50, Math.min(140, gap)) * 1.08 * .3;
+            if (this.reducedMotion || Math.hypot(p.x - pos.x, p.y - pos.y) > 160) { pos.x = p.x; pos.y = p.y; pos.fromX = p.x; pos.fromY = p.y; }
+            else { pos.fromX = pos.x; pos.fromY = pos.y; }
+            pos.toX = p.x; pos.toY = p.y; pos.t0 = now;
+          }
+          const rawK = Math.min(1, Math.max(0, (now - pos.t0) / pos.dur));
+          const k = rawK * rawK * (3 - 2 * rawK);
+          pos.x = pos.fromX + (pos.toX - pos.fromX) * k; pos.y = pos.fromY + (pos.toY - pos.fromY) * k;
         }
         const px = pos.x, py = pos.y;
         const lift = world.stairLift ? world.stairLift(px, py) : 0;

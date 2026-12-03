@@ -1,6 +1,6 @@
 {
   "name": "mimi-mafia",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "MIMI MAFIA online server",
   "main": "server.js",

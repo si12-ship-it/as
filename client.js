@@ -639,7 +639,7 @@
         const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
         const y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
         const norm = Math.hypot(x, y) || 1;
-        const lead = Math.min(.055, Math.max(0, (Date.now() - (snapshot.time || Date.now())) / 1000));
+        const lead = Math.min(.085, Math.max(0, (Date.now() - (snapshot.time || Date.now())) / 1000));
         const px = drawSnap.me.x + x / norm * 195 * lead;
         const py = drawSnap.me.y + y / norm * 195 * lead;
         if (window.MimiWorld.walkable(px, py, snapshot.me.alive === false)) { drawSnap.me.x = px; drawSnap.me.y = py; }

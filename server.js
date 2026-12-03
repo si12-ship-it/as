@@ -1,5 +1,5 @@
 'use strict';
-/* MIMI MAFIA 서버: 프로젝트 루트의 게임 파일을 보여주고, Socket.IO로 실시간 게임을 연결해요. */
+// MIMI MAFIA: serve the project files from this folder and attach the game engine.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -16,9 +16,10 @@ const TYPES = {
 
 const server = http.createServer((req, res) => {
   let pathname;
-  try { pathname = decodeURIComponent((req.url || '/').split('?')[0]); } catch (_) { res.writeHead(400); res.end('Bad request'); return; }
+  try { pathname = decodeURIComponent((req.url || '/').split('?')[0]); }
+  catch (_) { res.writeHead(400); res.end('Bad request'); return; }
   if (pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
-  let file = path.normalize(path.join(ROOT, pathname));
+  let file = path.resolve(ROOT, '.' + pathname);
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end('Forbidden'); return; }
   fs.stat(file, (err, stat) => {
     if (!err && stat.isDirectory()) file = path.join(file, 'index.html');
@@ -32,6 +33,5 @@ const server = http.createServer((req, res) => {
 
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, transports: ['websocket', 'polling'] });
 attach(io);
-
 server.listen(PORT, '0.0.0.0', () => console.log('MIMI MAFIA server listening on port ' + PORT));
 process.on('SIGTERM', () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
