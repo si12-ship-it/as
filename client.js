@@ -81,6 +81,7 @@
   let meetingSignature = '';
   let chatSignature = '';
   let frameTime = 0;
+  let snapshotReceivedAt = 0;
   let repairButtonHeld = false;
   let lastRepairUse = 0;
   const keys = new Set();
@@ -454,6 +455,7 @@
     if (snapshot && snapshot.code === snap.code && snap.seq && snapshot.seq && snap.seq < snapshot.seq) return;
     const previousPhase = lastPhase;
     snapshot = snap;
+    snapshotReceivedAt = window.performance && performance.now ? performance.now() : Date.now();
     lastPhase = snap.phase;
     if (snap.phase === 'lobby') {
       $('end-overlay').classList.add('hidden'); $('meeting-overlay').classList.add('hidden'); renderLobby(snap);
@@ -639,7 +641,8 @@
         const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
         const y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
         const norm = Math.hypot(x, y) || 1;
-        const lead = Math.min(.085, Math.max(0, (Date.now() - (snapshot.time || Date.now())) / 1000));
+        const clockNow = window.performance && performance.now ? performance.now() : Date.now();
+        const lead = Math.min(.14, Math.max(0, (clockNow - snapshotReceivedAt) / 1000));
         const px = drawSnap.me.x + x / norm * 195 * lead;
         const py = drawSnap.me.y + y / norm * 195 * lead;
         if (window.MimiWorld.walkable(px, py, snapshot.me.alive === false)) { drawSnap.me.x = px; drawSnap.me.y = py; }

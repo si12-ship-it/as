@@ -340,7 +340,7 @@
       const box = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
       const w = Math.max(1, Math.round(box && box.width || this.canvas.clientWidth || this.width || 960));
       const h = Math.max(1, Math.round(box && box.height || this.canvas.clientHeight || this.height || 600));
-      this.dpr = clamp(finite(root.devicePixelRatio, 1), 1, 3); this.width = w; this.height = h;
+      this.dpr = clamp(finite(root.devicePixelRatio, 1), 1, 1.5); this.width = w; this.height = h;
       const pw = Math.round(w * this.dpr), ph = Math.round(h * this.dpr);
       if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
       this.zoom = w < 480 ? 0.875 : w < 760 ? 1 : w < 1100 ? 1.25 : 1.5;
@@ -708,7 +708,7 @@
       const changed = this._meId !== (me && me.id) || this._phase !== phase;
       if (!this._cameraReady || changed || Math.hypot(this.camera.x - target.x, this.camera.y - target.y) > 700 || this.reducedMotion) {
         this.camera.x = target.x; this.camera.y = target.y; this._cameraReady = true;
-      } else { const follow = 1 - Math.exp(-dt / 62); this.camera.x += (target.x - this.camera.x) * follow; this.camera.y += (target.y - this.camera.y) * follow; }
+      } else { const follow = 1 - Math.exp(-dt / 34); this.camera.x += (target.x - this.camera.x) * follow; this.camera.y += (target.y - this.camera.y) * follow; }
       if (changed) this._positions.clear(); this._meId = me && me.id; this._phase = phase;
       const tx = Math.round((this.width / 2 - this.camera.x * this.zoom) * this.dpr) / this.dpr;
       const ty = Math.round((this.height / 2 - this.camera.y * this.zoom) * this.dpr) / this.dpr;
