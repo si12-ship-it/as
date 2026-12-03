@@ -1,13 +1,13 @@
 'use strict';
-/* MIMI MAFIA 서버: docs/ 폴더의 게임 파일을 보여주고, Socket.IO로 실시간 게임을 연결해요. */
+/* MIMI MAFIA 서버: 프로젝트 루트의 게임 파일을 보여주고, Socket.IO로 실시간 게임을 연결해요. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { Server } = require('socket.io');
-const attach = require('./docs/engine.js');
+const attach = require('./engine.js');
 
 const PORT = Number(process.env.PORT) || 3000;
-const ROOT = path.join(__dirname, 'docs');
+const ROOT = __dirname;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
