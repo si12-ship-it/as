@@ -824,28 +824,6 @@ if (self) {
 
 const px = pos.x, py = pos.y;
 
-        if (self) {
-          // 로컬 플레이어는 클라이언트 예측 좌표를 그대로 사용합니다.
-          // 스냅샷 보간과 추가 추적 보정을 겹치면 입력이 늦게 반영되므로
-          // 다른 플레이어에게만 스냅샷 보간을 적용합니다.
-          pos.x = p.x; pos.y = p.y;
-          pos.fromX = p.x; pos.fromY = p.y;
-          pos.toX = p.x; pos.toY = p.y; pos.t0 = now;
-        } else {
-          // 원격 플레이어는 서버 스냅샷 사이를 부드럽게 보간합니다.
-          if (pos.toX === undefined) { pos.toX = p.x; pos.toY = p.y; pos.fromX = p.x; pos.fromY = p.y; pos.t0 = now; pos.dur = 80; }
-          if (p.x !== pos.toX || p.y !== pos.toY) {
-            const gap = now - pos.t0;
-            if (gap > 20 && gap < 400) pos.dur = pos.dur * .7 + Math.max(50, Math.min(140, gap)) * 1.08 * .3;
-            if (this.reducedMotion || Math.hypot(p.x - pos.x, p.y - pos.y) > 160) { pos.x = p.x; pos.y = p.y; pos.fromX = p.x; pos.fromY = p.y; }
-            else { pos.fromX = pos.x; pos.fromY = pos.y; }
-            pos.toX = p.x; pos.toY = p.y; pos.t0 = now;
-          }
-          const rawK = Math.min(1, Math.max(0, (now - pos.t0) / pos.dur));
-          const k = rawK * rawK * (3 - 2 * rawK);
-          pos.x = pos.fromX + (pos.toX - pos.fromX) * k; pos.y = pos.fromY + (pos.toY - pos.fromY) * k;
-        }
-        const px = pos.x, py = pos.y;
         const lift = world.stairLift ? world.stairLift(px, py) : 0;
         entities.push({ y: py, draw: () => {
           c.save(); c.translate(0, lift);
