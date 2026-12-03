@@ -733,11 +733,97 @@
         const self = !!(me && p.id === me.id), id = p.id == null ? `anonymous-${i}` : p.id; liveIds.add(id);
         if (!self && !inVision(p)) return;
         if (playing && p.alive === false && !ghost && !self) return;
-        let pos = this._positions.get(id);
-        if (!pos) { pos = { x: p.x, y: p.y, lastX: p.x, lastY: p.y, movedAt: -1000, facing: 0 }; this._positions.set(id, pos); }
-        const delta = Math.hypot(p.x - pos.lastX, p.y - pos.lastY);
-        if (delta > .2) { pos.movedAt = now; if (Math.abs(p.x - pos.lastX) > .3) pos.facing = p.x > pos.lastX ? 1 : -1; }
-        pos.lastX = p.x; pos.lastY = p.y;
+
+let pos = this._positions.get(id);
+if (!pos) {
+  pos = {
+    x: p.x, y: p.y,
+    lastX: p.x, lastY: p.y,
+    movedAt: -1000, facing: 0,
+    history: [{ t: now, x: p.x, y: p.y }]
+  };
+  this._positions.set(id, pos);
+}
+
+const delta = Math.hypot(p.x - pos.lastX, p.y - pos.lastY);
+if (delta > .2) {
+  pos.movedAt = now;
+  if (Math.abs(p.x - pos.lastX) > .3) {
+    pos.facing = p.x > pos.lastX ? 1 : -1;
+  }
+}
+pos.lastX = p.x;
+pos.lastY = p.y;
+
+if (self) {
+  pos.x = p.x;
+  pos.y = p.y;
+  pos.fromX = p.x;
+  pos.fromY = p.y;
+  pos.toX = p.x;
+  pos.toY = p.y;
+  pos.t0 = now;
+} else {
+  if (!Array.isArray(pos.history)) {
+    pos.history = [{ t: now, x: p.x, y: p.y }];
+  }
+
+  const history = pos.history;
+  const last = history[history.length - 1];
+  const snapshotDelta = last
+    ? Math.hypot(p.x - last.x, p.y - last.y)
+    : 0;
+
+  if (!last || snapshotDelta > .15) {
+    if (snapshotDelta > 160) history.length = 0;
+    history.push({ t: now, x: p.x, y: p.y });
+  }
+
+  while (history.length > 2 &&
+    (history.length > 8 || now - history[0].t > 700)) {
+    history.shift();
+  }
+
+  if (this.reducedMotion || snapshotDelta > 160) {
+    pos.x = p.x;
+    pos.y = p.y;
+  } else {
+    const renderAt = now - 110;
+
+    if (history.length === 1 || renderAt <= history[0].t) {
+      pos.x = history[0].x;
+      pos.y = history[0].y;
+    } else {
+      let a = history[0];
+      let b = history[history.length - 1];
+
+      for (let j = 0; j < history.length - 1; j++) {
+        if (history[j].t <= renderAt &&
+            renderAt <= history[j + 1].t) {
+          a = history[j];
+          b = history[j + 1];
+          break;
+        }
+      }
+
+      if (renderAt >= history[history.length - 1].t) {
+        a = history[history.length - 1];
+        b = a;
+      }
+
+      const span = b.t - a.t;
+      const k = span > 0
+        ? clamp((renderAt - a.t) / span, 0, 1)
+        : 1;
+
+      pos.x = a.x + (b.x - a.x) * k;
+      pos.y = a.y + (b.y - a.y) * k;
+    }
+  }
+}
+
+const px = pos.x, py = pos.y;
+
         if (self) {
           // 로컬 플레이어는 클라이언트 예측 좌표를 그대로 사용합니다.
           // 스냅샷 보간과 추가 추적 보정을 겹치면 입력이 늦게 반영되므로
