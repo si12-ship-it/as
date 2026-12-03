@@ -753,7 +753,9 @@
         // The local player is client-predicted every animation frame, so use a
         // critically-damped visual follow instead of restarting snapshot interpolation.
         if (self) {
-          const follow = 1 - Math.exp(-dt / 38);
+          // 로컬 캐릭터는 입력 예측 좌표를 더 빠르게 따라가도록 해
+          // 서버 스냅샷(약 70ms) 사이에서 생기는 고무줄 같은 움직임을 줄여요.
+          const follow = 1 - Math.exp(-dt / 20);
           pos.x += (p.x - pos.x) * follow;
           pos.y += (p.y - pos.y) * follow;
         }
