@@ -55,7 +55,9 @@
     ['커피 내리기', 'coffee', '커피머신을 찾아 커피 내리기', '☕'],
     ['자판기 진열 점검', 'vending', '자판기를 찾아 다른 상품 찾아내기', '🥤']
   ];
+  // 2층으로 옮겨진 미션 (world.js의 upstairs와 같은 id)
+  var upstairs = { 44: 'gallery', 45: 'gallery', 46: 'guestroom', 47: 'archive', 22: 'master', 33: 'master', 21: 'attic', 11: 'archive' };
   return entries.map(function (entry, id) {
-    return { id: id, title: entry[0], room: rooms[id % rooms.length], kind: entry[1], description: entry[2], icon: entry[3] };
+    return { id: id, title: entry[0], room: upstairs[id] || rooms[id % rooms.length], kind: entry[1], description: entry[2], icon: entry[3] };
   });
 }));

@@ -11,8 +11,7 @@
   const BRASS = '#c7a264';
   const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const ROOM_NAMES = { ballroom: '무도회장', library: '서재', lounge: '응접실', security: '경비실', electrical: '전기실', storage: '창고', greenhouse: '온실', infirmary: '의무실', garden: '정원', boiler: '보일러실', workshop: '작업실' };
-  const WOOD = ['#886447', '#926d4c', '#9b7451', '#836044', '#a17a54', '#8b6849'];
-  const STONE = ['#a7aaa0', '#8b968e', '#9ba399', '#b4b4a6'];
+  const STONE = ['#d3c2a5', '#b6a184', '#e2d2b6', '#a78f76'];
   const PROP_TYPES = ['books', 'telescope', 'tea', 'safe', 'fuses', 'crates', 'plant', 'microscope', 'fountain', 'boiler', 'tools', 'gramophone', 'clock', 'typewriter', 'radio', 'gears', 'bottles', 'flowers', 'medical', 'statue', 'pump', 'sewing', 'chess', 'painting', 'scroll', 'globe', 'candles', 'keys', 'wires', 'jars', 'seedlings', 'scales', 'sundial', 'pipes', 'workbench', 'piano', 'music', 'ledger', 'camera', 'generator', 'luggage', 'butterfly', 'vials', 'birdbath', 'valve', 'jewels', 'mirror', 'phonograph'];
   const EMPTY_WORLD = { width: 2400, height: 1700, rooms: [], corridors: [], obstacles: [], stations: [], vents: [], spawn: { x: 1200, y: 850 }, meeting: { x: 1200, y: 850 } };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -270,13 +269,13 @@
   function animal(c, x, y, color, opts) {
     const o = opts || {}, index = colorIndex(color), skin = (o.style && /^#[0-9a-f]{6}$/i.test(o.style.skin || '')) ? o.style.skin : PALETTE[index], species = index % 3, U = SPR_U;
     const colors = { s: skin, d: tint(skin, -0.16), l: tint(skin, 0.45), o: tint(skin, -0.36), O: tint(skin, -0.2), b: BRASS, k: INK, p: '#e8a5a2', w: '#fff8ee', c: '#fbefe0', r: '#c77a70', R: '#a45f57', g: '#e2ece6', m: '#6d5546', B: '#f27f8c' };
-    const bob = o.moving && !o.reduced ? Math.round(Math.sin(o.time * 0.014) * 2) : 0;
-    const step = o.moving && !o.reduced ? Math.round(Math.sin(o.time * 0.017) * 2) : 0;
+    const bob = o.moving && !o.reduced ? Math.sin(o.time * 0.010) * 1.7 : 0;
+    const step = o.moving && !o.reduced ? Math.sin(o.time * 0.014) * 1.35 : 0;
     const look = Math.round(clamp(finite(o.facing, 0), -2, 2) / 2);
     const spr = buildSprite(species, !!o.ghost);
     const px = col => (col - SPR_CX) * U, py = row => (row - SPR_BASE) * U - SPR_FEET;
     const cell = (col, row, w, h, ch) => { c.fillStyle = colors[ch]; c.fillRect(px(col), py(row), w * U + 0.35, h * U + 0.35); };
-    c.save(); c.translate(Math.round(x), Math.round(y));
+    c.save(); c.translate(x, y);
     if (!o.avatar) ellipse(c, 0, 2, 15, 5, o.ghost ? '#0e292820' : '#0e292855');
     c.globalAlpha = o.ghost ? 0.5 : 1;
     c.translate(0, bob);
@@ -360,101 +359,211 @@
       if (!this._base) return;
       const c = this._base.getContext('2d'); if (!c) { this._base = null; return; }
       c.imageSmoothingEnabled = false;
-      rect(c, 0, 0, this._base.width, this._base.height, '#142d2b');
+      rect(c, 0, 0, this._base.width, this._base.height, '#2c1b24');
       // Courtyard cobbles remain subtly visible outside the house footprint.
       for (let yy = 0; yy < this._base.height; yy += 32) for (let xx = 0; xx < this._base.width; xx += 48) {
-        const xx2 = xx + (yy / 32 % 2 ? -24 : 0); rect(c, xx2 + 1, yy + 1, 46, 30, ['#1d3732', '#203a34', '#1c352f'][hash(xx, yy, 8) % 3]);
-        if (hash(xx, yy, 9) % 7 === 0) rect(c, xx2 + 5, yy + 25, 10, 2, '#365244');
+        const xx2 = xx + (yy / 32 % 2 ? -24 : 0); rect(c, xx2 + 1, yy + 1, 46, 30, ['#402731', '#492c35', '#39232e'][hash(xx, yy, 8) % 3]);
+        if (hash(xx, yy, 9) % 7 === 0) rect(c, xx2 + 5, yy + 25, 10, 2, '#68413e');
+      }
+      // 2층 구역: 마당 대신 어두운 지붕 목재 바닥이 깔려 있어요. 1층과는 계단으로만 이어져요.
+      if (world.floorHeight) {
+        const fy = world.floorHeight - 60, fh = this._base.height - fy;
+        rect(c, 0, fy, this._base.width, fh, '#21151d');
+        for (let yy = fy; yy < this._base.height; yy += 40) for (let xx = 0; xx < this._base.width; xx += 64) {
+          const xo = xx + ((yy - fy) / 40 % 2 ? -32 : 0);
+          rect(c, xo + 1, yy + 1, 62, 38, ['#2d1c26', '#38212b', '#271822'][hash(xx, yy, 5) % 3]);
+          if (hash(xx, yy, 6) % 6 === 0) rect(c, xo + 8, yy + 30, 20, 2, '#49313a');
+        }
+        rect(c, 0, fy, this._base.width, 4, '#70443f');
       }
       (world.corridors || []).forEach((r, i) => this._floor(c, r, 'hall', i));
       world.rooms.forEach((r, i) => this._floor(c, r, r.id, i));
       world.rooms.forEach((r, i) => this._roomDecor(c, r, i));
       world.rooms.forEach(r => this._walls(c, r, world));
+      world.rooms.forEach(r => this._windows(c, r, world));
       // Obstacles share their engine footprint; all ornamentation is purely visual.
       (world.obstacles || []).slice().sort((a, b) => a.y + a.h - b.y - b.h).forEach((o, i) => this._obstacle(c, o, i));
       (world.stations || []).forEach(s => { if (Number.isFinite(s.x) && Number.isFinite(s.y)) stationProp(c, s); });
       (world.vents || []).forEach(v => this._vent(c, v));
+      (world.stairs || []).forEach(st => this._stairs(c, st));
       this._meeting(c, world.meeting || world.spawn);
+    }
+
+    // 입체 계단: 1층 토막은 발판·챌판·옆판이 보이는 오르막, 2층 토막은 아래로 내려가는 계단통이에요.
+    // 두 토막은 같은 계단의 아래쪽 절반/위쪽 절반이라, 캐릭터는 걸어 오르는 동안 서서히 높아져요 (world.stairLevel).
+    _stairs(c, st) {
+      const world = this._world, G = world.stairGeom || { T: 20, D: 8, SIDE: 8, rise: 44 };
+      const T = G.T, D = G.D, SIDE = G.SIDE, RISE = G.rise, R = Math.round;
+      const lo = st.low, hi = st.high, L = lo.h - T, tot = 2 * L - D, n = Math.max(6, Math.round(L / 9));
+      const cx = lo.x + lo.w / 2;
+      // ---------- 1층 토막: 남쪽(아래)에서 북쪽(위)으로 올라가는 계단 ----------
+      {
+        const yb = lo.y + lo.h, d = L / n, lift = k => RISE * Math.min(1, d * (k + 1) / tot), etop = lift(n - 1);
+        const backBottom = R(lo.y + T - etop), backTop = backBottom - 34;
+        rect(c, lo.x + 5, lo.y + 10, lo.w, lo.h, '#2a172555');
+        // 뒷벽: 위층으로 이어지는 어두운 입구
+        rect(c, lo.x, backTop, lo.w, backBottom - backTop + 2, '#51323a');
+        rect(c, lo.x, backTop, lo.w, 4, '#c07a61');
+        rect(c, lo.x + SIDE + 4, backTop + 9, lo.w - 2 * SIDE - 8, backBottom - backTop - 7, '#1c1119');
+        rect(c, lo.x + SIDE + 4, backTop + 9, lo.w - 2 * SIDE - 8, 2, '#38232d');
+        for (let k = n - 1; k >= 0; k--) {
+          const lk = lift(k), prev = k ? lift(k - 1) : 0, farY = yb - (k + 1) * d, treadY = R(farY - lk), tH = R(d) + 1;
+          const riser = Math.max(1, Math.ceil(lk - prev));
+          // 옆판(난간 아래 벽): 발판 위에서 바닥까지
+          for (const sx of [lo.x, lo.x + lo.w - SIDE]) {
+            rect(c, sx, treadY, SIDE, R(lk + d) + 1, '#77464a');
+            rect(c, sx, treadY, SIDE, 2, '#e1bd82');
+            rect(c, sx + (sx === lo.x ? SIDE - 2 : 0), treadY, 2, R(lk + d) + 1, '#402932');
+          }
+          const shade = 118 + Math.round(k / (n - 1) * 30);
+          rect(c, lo.x + SIDE, treadY, lo.w - 2 * SIDE, tH, `rgb(${shade}, ${Math.round(shade * .62)}, ${Math.round(shade * .56)})`);
+          rect(c, lo.x + SIDE, treadY, lo.w - 2 * SIDE, 1, '#f0d9a0');
+          rect(c, lo.x + SIDE, treadY + tH, lo.w - 2 * SIDE, riser, '#5b3737');
+          rect(c, lo.x + SIDE, treadY + tH + riser - 1, lo.w - 2 * SIDE, 1, '#2c1c25');
+        }
+        // 난간 기둥
+        for (let k = 0; k < n; k += 2) {
+          const py = R(yb - (k + 1) * d - lift(k));
+          for (const px of [lo.x + 3, lo.x + lo.w - 3]) { rect(c, px - 1, py - 14, 3, 14, '#d3ad76'); rect(c, px - 2, py - 15, 5, 3, '#e1bd82'); }
+        }
+        const sy = backTop - 8;
+        frame(c, cx - 22, sy - 17, 44, 17, '#57313c', '#d3aa72'); text(c, '▲ 2층', cx, sy - 8, 10, '#f5e4b0', 'center', 800);
+      }
+      // ---------- 2층 토막: 북쪽(위)에서 남쪽(아래)으로 내려가는 계단통 ----------
+      {
+        const level = y => Math.min(1, Math.max(0, (L + (hi.y + hi.h - T - D - y)) / tot));
+        const n2 = Math.max(6, Math.round(hi.h / 9)), d2 = hi.h / n2;
+        const depth = j => RISE * (1 - level(hi.y + (j + 0.5) * d2));
+        rect(c, hi.x - 2, hi.y - 3, hi.w + 4, hi.h + 15, '#4e3038');
+        rect(c, hi.x, hi.y, hi.w, hi.h + 4, '#1c1118');
+        for (let j = 0; j < n2; j++) {
+          const dj = depth(j), next = j + 1 < n2 ? depth(j + 1) : dj + 4;
+          const treadY = R(hi.y + j * d2 + dj), tH = R(d2) + 1, riser = Math.max(1, Math.ceil(next - dj));
+          if (treadY > hi.y + hi.h + 6) break;
+          rect(c, hi.x + SIDE, treadY, hi.w - 2 * SIDE, tH, `rgb(${R(145 - j * 3)}, ${R((145 - j * 3) * .62)}, ${R((145 - j * 3) * .56)})`);
+          rect(c, hi.x + SIDE, treadY, hi.w - 2 * SIDE, 1, '#f0d9a0');
+          rect(c, hi.x + SIDE, treadY + tH, hi.w - 2 * SIDE, riser, '#5b3737');
+          rect(c, hi.x + SIDE, treadY + tH + riser - 1, hi.w - 2 * SIDE, 1, '#2c1c25');
+        }
+        // 계단통 옆 난간(층 바닥 높이)과 앞쪽 난간
+        for (const sx of [hi.x, hi.x + hi.w - SIDE]) { rect(c, sx, hi.y, SIDE, hi.h, '#77464a'); rect(c, sx, hi.y, SIDE, hi.h, '#77464a'); rect(c, sx + 3, hi.y, 2, hi.h, '#e1bd82'); }
+        rect(c, hi.x, hi.y + hi.h, hi.w, 12, '#51323a'); rect(c, hi.x, hi.y + hi.h, hi.w, 3, '#c07a61');
+        for (let px = hi.x + 6; px < hi.x + hi.w; px += 16) { rect(c, px - 1, hi.y + hi.h - 12, 3, 13, '#d3ad76'); rect(c, px - 2, hi.y + hi.h - 13, 5, 3, '#e1bd82'); }
+        rect(c, hi.x, hi.y + hi.h - 12, hi.w, 2, '#d3ad76');
+        for (let py = hi.y + 6; py < hi.y + hi.h - 8; py += 20) for (const px of [hi.x + 3, hi.x + hi.w - 3]) { rect(c, px - 1, py - 8, 3, 12, '#d3ad76'); rect(c, px - 2, py - 9, 5, 3, '#e1bd82'); }
+        rect(c, hi.x - 2, hi.y - 3, hi.w + 4, 3, '#c07a61');
+        frame(c, cx - 22, hi.y - 26, 44, 17, '#57313c', '#d3aa72'); text(c, '▼ 1층', cx, hi.y - 17, 10, '#f5e4b0', 'center', 800);
+      }
     }
 
     _floor(c, r, room, seed) {
       const x = finite(r.x, 0), y = finite(r.y, 0), w = finite(r.w, 0), h = finite(r.h, 0);
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-      const stone = ['hall', 'infirmary', 'electrical', 'boiler', 'greenhouse', 'garden', 'storage'].includes(room);
-      rect(c, x, y, w, h, stone ? '#5a6c63' : '#513f31');
-      if (stone) {
+      const carpet = room === 'hall';
+      const stone = !carpet;
+      rect(c, x, y, w, h, carpet ? '#432b38' : '#b4a184');
+      if (carpet) {
+        for (let yy = 0; yy < h; yy += 32) for (let xx = 0; xx < w; xx += 32) {
+          const i = Math.floor((x + xx) / 32), j = Math.floor((y + yy) / 32), n = hash(i, j, seed);
+          rect(c, x + xx + 1, y + yy + 1, 30, 30, n % 2 ? '#4c303d' : '#573641');
+          poly(c, [[x + xx + 16, y + yy + 6], [x + xx + 26, y + yy + 16], [x + xx + 16, y + yy + 26], [x + xx + 6, y + yy + 16]], '#b17a6655');
+          poly(c, [[x + xx + 16, y + yy + 11], [x + xx + 21, y + yy + 16], [x + xx + 16, y + yy + 21], [x + xx + 11, y + yy + 16]], '#d3ae7655');
+        }
+      } else if (stone) {
         const tile = room === 'garden' ? 30 : 32;
         for (let yy = 0; yy < h; yy += tile) for (let xx = 0; xx < w; xx += tile) {
           const i = Math.floor(xx / tile), j = Math.floor(yy / tile), n = hash(i, j, seed);
-          let col = (i + j) % 2 ? '#75867a' : '#a9af99';
+          let col = (i + j) % 2 ? '#ddceb3' : '#c7b392';
           if (room === 'boiler' || room === 'electrical') col = STONE[n % 4];
-          if (room === 'garden' || room === 'greenhouse') col = ['#82917a', '#a4ac8c', '#8c9c80', '#98a38a'][n % 4];
+          if (room === 'garden' || room === 'greenhouse') col = ['#758068', '#9a9a79', '#85896d', '#aaa486'][n % 4];
+          if (!['garden', 'greenhouse'].includes(room)) {
+            rect(c, x + xx, y + yy, tile, tile, '#806b5c');
+          }
           rect(c, x + xx + 1, y + yy + 1, tile - 2, tile - 2, col);
-          rect(c, x + xx + 3, y + yy + 3, tile - 7, 1, '#d8dcc029'); rect(c, x + xx + tile - 4, y + yy + 4, 1, tile - 8, '#263e3625');
-          if (n % 9 === 0) { rect(c, x + xx + 7, y + yy + 20, 7, 1, '#304b3a22'); rect(c, x + xx + 14, y + yy + 21, 5, 1, '#304b3a22'); }
-          if (room === 'hall' && i % 4 === 0 && j % 4 === 0) { poly(c, [[x + xx + 16, y + yy + 10], [x + xx + 22, y + yy + 16], [x + xx + 16, y + yy + 22], [x + xx + 10, y + yy + 16]], '#687c6d'); }
-        }
-      } else {
-        // Alternating parquet blocks, with grain, end joints and bevels.
-        for (let yy = 0; yy < h; yy += 48) for (let xx = 0; xx < w; xx += 48) {
-          const vertical = (Math.floor(xx / 48) + Math.floor(yy / 48)) % 2 === 0;
-          for (let k = 0; k < 4; k++) {
-            const bx = x + xx + (vertical ? k * 12 : 0), by = y + yy + (vertical ? 0 : k * 12), bw = vertical ? 11 : 47, bh = vertical ? 47 : 11, n = hash(xx + k, yy, seed);
-            rect(c, bx, by, bw, bh, WOOD[n % WOOD.length]);
-            rect(c, bx + 1, by + 1, bw - 2, 1, '#c4a17655'); rect(c, bx + bw - 1, by + 2, 1, bh - 2, '#503f3255');
-            if (vertical) { rect(c, bx + 4, by + 8 + n % 11, 1, 20, '#e4bf8925'); rect(c, bx + 7, by + 6, 1, 26, '#4a382521'); }
-            else { rect(c, bx + 8 + n % 9, by + 4, 22, 1, '#e4bf8925'); rect(c, bx + 3, by + 7, 31, 1, '#4a382521'); }
+          rect(c, x + xx + 3, y + yy + 3, tile - 7, 1, '#fff0d044'); rect(c, x + xx + tile - 4, y + yy + 4, 1, tile - 8, '#58443644');
+          if (!['garden', 'greenhouse'].includes(room) && n % 3 === 0) {
+            line(c, x + xx + 7, y + yy + 20, x + xx + 13, y + yy + 14, '#715d4b55', 1);
+            line(c, x + xx + 13, y + yy + 14, x + xx + 20, y + yy + 13, '#715d4b44', 1);
+          }
+          if (!['garden', 'greenhouse'].includes(room) && i % 4 === 0 && j % 4 === 0) {
+            poly(c, [[x + xx + 16, y + yy + 8], [x + xx + 24, y + yy + 16], [x + xx + 16, y + yy + 24], [x + xx + 8, y + yy + 16]], '#c3a16d88');
+            poly(c, [[x + xx + 16, y + yy + 11], [x + xx + 21, y + yy + 16], [x + xx + 16, y + yy + 21], [x + xx + 11, y + yy + 16]], '#ead7b7aa');
           }
         }
       }
       // Inlaid perimeter: a thin brass line nested inside a darker skirting strip.
-      c.strokeStyle = stone ? '#5e7363' : '#685036'; c.lineWidth = 9; c.strokeRect(x + 8, y + 8, Math.max(0, w - 16), Math.max(0, h - 16));
-      c.strokeStyle = '#c1aa745c'; c.lineWidth = 2; c.strokeRect(x + 15, y + 15, Math.max(0, w - 30), Math.max(0, h - 30)); c.restore();
+      c.strokeStyle = stone ? '#806b58' : '#39252d'; c.lineWidth = 9; c.strokeRect(x + 8, y + 8, Math.max(0, w - 16), Math.max(0, h - 16));
+      c.strokeStyle = '#d8b78188'; c.lineWidth = 2; c.strokeRect(x + 15, y + 15, Math.max(0, w - 30), Math.max(0, h - 30)); c.restore();
     }
 
     _rug(c, x, y, w, h, shade) {
-      rect(c, x + 3, y + 5, w, h, '#1d30282a'); frame(c, x, y, w, h, shade, '#b7a16e');
-      c.strokeStyle = '#d3bc84'; c.lineWidth = 2; c.strokeRect(x + 6, y + 6, w - 12, h - 12);
-      c.strokeStyle = '#d3bc8455'; c.strokeRect(x + 11, y + 11, w - 22, h - 22);
-      for (let xx = x + 8; xx < x + w; xx += 8) { rect(c, xx, y - 3, 2, 3, '#c7b280'); rect(c, xx, y + h, 2, 3, '#c7b280'); }
+      rect(c, x + 3, y + 5, w, h, '#24151d55'); frame(c, x, y, w, h, shade, '#c99a6d');
+      c.strokeStyle = '#e5c995'; c.lineWidth = 2; c.strokeRect(x + 6, y + 6, w - 12, h - 12);
+      c.strokeStyle = '#e5c99577'; c.lineWidth = 1; c.strokeRect(x + 11, y + 11, w - 22, h - 22);
+      for (let xx = x + 8; xx < x + w; xx += 8) { rect(c, xx, y - 3, 2, 3, '#d4b77f'); rect(c, xx, y + h, 2, 3, '#d4b77f'); }
       const cx = x + w / 2, cy = y + h / 2;
-      poly(c, [[cx, cy - h * .3], [cx + w * .27, cy], [cx, cy + h * .3], [cx - w * .27, cy]], '#c9af7755');
+      poly(c, [[cx, cy - h * .3], [cx + w * .27, cy], [cx, cy + h * .3], [cx - w * .27, cy]], '#e5c99566');
       poly(c, [[cx, cy - h * .2], [cx + w * .18, cy], [cx, cy + h * .2], [cx - w * .18, cy]], shade);
-      star(c, cx, cy, '#dbc38b', 3);
+      for (const sx of [x + 18, x + w - 18]) for (const sy of [y + 18, y + h - 18]) poly(c, [[sx, sy - 5], [sx + 5, sy], [sx, sy + 5], [sx - 5, sy]], '#ecd6a899');
+      star(c, cx, cy, '#ecd6a8', 3);
     }
 
     _roomDecor(c, r, i) {
       const x = r.x, y = r.y, w = r.w, h = r.h, room = r.id;
       if (w < 100 || h < 100) return;
-      if (['ballroom', 'library', 'lounge', 'security', 'workshop'].includes(room)) this._rug(c, x + w * .23, y + h * .35, w * .54, h * .39, room === 'library' ? '#586c58' : room === 'lounge' ? '#805957' : '#75685a');
+      if (['ballroom', 'library', 'lounge', 'security', 'workshop', 'gallery', 'master', 'guestroom', 'archive'].includes(room)) this._rug(c, x + w * .23, y + h * .35, w * .54, h * .39, room === 'library' || room === 'archive' ? '#315158' : room === 'lounge' || room === 'master' ? '#713f45' : '#5a3941');
       if (room === 'ballroom') {
         const cx = x + w / 2, cy = y + h * .55; ellipse(c, cx, cy, Math.min(w, h) * .19, Math.min(w, h) * .19, '#d5b97828');
         for (let a = 0; a < 8; a++) { const angle = a * Math.PI / 4; star(c, cx + Math.cos(angle) * 42, cy + Math.sin(angle) * 42, '#d5bd8b', 2); }
       }
+      if (room === 'ballroom' || room === 'gallery') {
+        const cx = x + w / 2, cy = y + h / 2, radius = Math.min(w, h) * .16;
+        c.strokeStyle = '#e1bf8266'; c.lineWidth = 3; c.beginPath(); c.ellipse(cx, cy, radius * 1.4, radius, 0, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = '#f0d9a066'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, cy, radius * 1.22, radius * .86, 0, 0, Math.PI * 2); c.stroke();
+        for (let a = 0; a < 8; a++) { const angle = a * Math.PI / 4, px = cx + Math.cos(angle) * radius, py = cy + Math.sin(angle) * radius * .72; poly(c, [[px, py - 5], [px + 4, py], [px, py + 5], [px - 4, py]], '#f0d9a088'); }
+        star(c, cx, cy, '#f0d9a0', 4);
+      }
       if (room === 'greenhouse' || room === 'garden') {
-        for (let k = 0; k < Math.floor(w / 90); k++) { const px = x + 35 + k * 90; rect(c, px - 15, y + 39, 32, 39, '#5b6e4e'); rect(c, px - 12, y + 42, 26, 32, '#746849'); plant(c, px, y + 72, k); }
-        if (room === 'greenhouse') for (let k = 0; k < 3; k++) { const xx = x + w * .32 + k * w * .14; poly(c, [[xx, y + 28], [xx + 24, y + 28], [xx + 100, y + h * .75], [xx + 65, y + h * .75]], '#e5ddb812'); }
+        const plantXs = room === 'greenhouse' ? [x + w / 2] : [x + 150, x + 270, x + 390];
+        plantXs.forEach((px, k) => { rect(c, px - 15, y + 39, 32, 39, '#5b6e4e'); rect(c, px - 12, y + 42, 26, 32, '#746849'); plant(c, px, y + 72, k); });
+        if (room === 'greenhouse') for (let k = 0; k < 2; k++) { const xx = x + w * (.40 + k * .18); poly(c, [[xx, y + 28], [xx + 10, y + 28], [xx + 34, y + h * .62], [xx + 24, y + h * .62]], '#e5ddb812'); }
       }
-      if (room === 'library') { shelf(c, x + 22, y + 23, Math.min(w * .30, 110), 56, i); shelf(c, x + w - Math.min(w * .28, 100) - 22, y + 23, Math.min(w * .28, 100), 56, i + 3); }
-      if (room === 'storage') { rect(c, x + 24, y + 43, w - 48, 3, '#4b5140'); for (let k = 0; k < 4; k++) frame(c, x + 26 + k * 22, y + 22, 18, 22, ['#9a7d53', '#aa9166', '#6f7f65'][k % 3]); }
-      // Cornice paintings / glazed leaded windows, all tight to the wall.
-      const windowCount = Math.max(1, Math.min(3, Math.floor(w / 170)));
-      for (let k = 0; k < windowCount; k++) {
-        const xx = x + w * (k + 1) / (windowCount + 1), yy = y + 24;
-        if (room === 'library' || room === 'storage') continue;
-        frame(c, xx - 18, yy, 36, 34, '#35636a', '#b6a375'); rect(c, xx - 14, yy + 4, 12, 25, '#5f8887'); rect(c, xx + 2, yy + 4, 12, 25, '#52787a');
-        rect(c, xx - 1, yy + 3, 2, 27, '#c4b37e'); rect(c, xx - 14, yy + 15, 28, 2, '#b6ac7e'); rect(c, xx - 20, yy + 33, 40, 4, '#d0bd8a');
-        if (['lounge', 'ballroom'].includes(room)) { poly(c, [[xx - 23, yy - 1], [xx - 12, yy - 1], [xx - 15, yy + 22], [xx - 22, yy + 31]], '#8b6560'); poly(c, [[xx + 12, yy - 1], [xx + 23, yy - 1], [xx + 22, yy + 31], [xx + 15, yy + 22]], '#8b6560'); }
-      }
+      if (room === 'library') shelf(c, x + w / 2 - 46, y + 22, 92, 48, i);
+      if (room === 'storage') { frame(c, x + w / 2 - 22, y + 22, 44, 22, '#745341', '#392c2b'); rect(c, x + w / 2 - 17, y + 28, 12, 11, '#c4a778'); rect(c, x + w / 2 + 5, y + 28, 12, 11, '#8d6350'); }
       // Stable pools of lamplight, not random per-frame texture.
       for (const xx of [x + 24, x + w - 24]) {
-        const yy = y + Math.min(94, h * .32);
+        const yy = y + h * .48;
         this._lights.push({ x: xx, y: yy - 10, radius: 110 });
         const glow = c.createRadialGradient(xx, yy - 10, 4, xx, yy - 10, 94); glow.addColorStop(0, '#f6c46b35'); glow.addColorStop(1, '#f6c46b00'); c.fillStyle = glow; c.fillRect(xx - 94, yy - 104, 188, 188);
         rect(c, xx - 2, yy - 2, 4, 13, '#a18c60'); rect(c, xx - 6, yy + 9, 12, 3, '#aa9466'); frame(c, xx - 8, yy - 22, 16, 21, '#e2bb71', '#7b7650'); rect(c, xx - 4, yy - 18, 8, 14, '#f1d99b'); rect(c, xx - 1, yy - 21, 2, 20, '#b69a5d');
       }
-      // Subtle readable room lettering lives below the furniture line.
-      text(c, String(room || 'MANSION').toUpperCase(), x + w / 2, y + h - 33, 11, '#273c3577', 'center', 800);
+    }
+
+    _windows(c, r, world) {
+      const x = r.x, y = r.y, w = r.w, room = r.id;
+      if (w < 180 || ['library', 'storage', 'garden', 'boiler', 'electrical'].includes(room)) return;
+      const count = Math.max(1, Math.min(3, Math.floor(w / 230)));
+      const adjacent = (world.corridors || []).concat(world.rooms.filter(other => other !== r));
+      for (let k = 0; k < count; k++) {
+        const cx = x + w * (k + 1) / (count + 1), half = 22;
+        // The top wall must be exposed here; otherwise this is an interior doorway.
+        const opensToAnotherArea = adjacent.some(a =>
+          a.y <= y + 4 && a.y + a.h >= y - 4 && a.x < cx + half + 8 && a.x + a.w > cx - half - 8
+        );
+        const blockedByFurniture = (world.obstacles || []).some(o =>
+          o.y < y + 30 && o.y + o.h > y - 10 && o.x < cx + half + 10 && o.x + o.w > cx - half - 10
+        );
+        if (opensToAnotherArea || blockedByFurniture) continue;
+        // Set the stained glass directly into the north wall band, not down on the floor.
+        frame(c, cx - half, y - 10, half * 2, 22, '#254a55', '#d3aa72');
+        rect(c, cx - 17, y - 6, 14, 14, '#719b9d'); rect(c, cx + 3, y - 6, 14, 14, '#4f7985');
+        rect(c, cx - 1, y - 7, 2, 16, '#e0c28a'); rect(c, cx - 17, y, 34, 2, '#e0c28a');
+        rect(c, cx - half - 3, y + 10, half * 2 + 6, 3, '#e0c28a');
+        if (['lounge', 'ballroom', 'master', 'guestroom'].includes(room)) {
+          poly(c, [[cx - half - 5, y - 11], [cx - half + 2, y - 11], [cx - half + 5, y + 8], [cx - half, y + 13]], '#9d5e58');
+          poly(c, [[cx + half + 5, y - 11], [cx + half - 2, y - 11], [cx + half - 5, y + 8], [cx + half, y + 13]], '#9d5e58');
+        }
+      }
     }
 
     _walls(c, r, world) {
@@ -478,18 +587,14 @@
         const wall = (a, b) => {
           if (b <= a) return;
           if (horizontal) {
-            rect(c, a + 4, edge.pos + 5, b - a, 12, '#152b2d44'); rect(c, a, edge.pos - 10, b - a, 21, '#153d38'); rect(c, a, edge.pos - 10, b - a, 4, '#477064'); rect(c, a, edge.pos - 6, b - a, 2, '#b49c67'); rect(c, a, edge.pos + 5, b - a, 5, '#0d302f'); rect(c, a, edge.pos + 9, b - a, 2, '#bfaa75');
-            for (let xx = a + 18; xx < b - 8; xx += 38) { rect(c, xx, edge.pos - 1, 22, 1, '#60807255'); rect(c, xx, edge.pos, 1, 4, '#60807255'); }
+            rect(c, a + 4, edge.pos + 5, b - a, 12, '#21151d66'); rect(c, a, edge.pos - 10, b - a, 21, '#432a35'); rect(c, a, edge.pos - 10, b - a, 4, '#a75f51'); rect(c, a, edge.pos - 6, b - a, 2, '#d0a06f'); rect(c, a, edge.pos + 5, b - a, 5, '#301d29'); rect(c, a, edge.pos + 9, b - a, 2, '#e0bc82');
+            for (let xx = a + 18; xx < b - 8; xx += 38) { rect(c, xx, edge.pos - 1, 22, 1, '#d49a7455'); rect(c, xx, edge.pos, 1, 4, '#d49a7455'); }
           } else {
-            rect(c, edge.pos + 5, a + 5, 12, b - a, '#152b2d44'); rect(c, edge.pos - 10, a, 21, b - a, '#19433c'); rect(c, edge.pos - 10, a, 4, b - a, '#42695b'); rect(c, edge.pos - 6, a, 2, b - a, '#b49c67'); rect(c, edge.pos + 5, a, 5, b - a, '#0e302e'); rect(c, edge.pos + 9, a, 2, b - a, '#a99564');
+            rect(c, edge.pos + 5, a + 5, 12, b - a, '#21151d66'); rect(c, edge.pos - 10, a, 21, b - a, '#432a35'); rect(c, edge.pos - 10, a, 4, b - a, '#a75f51'); rect(c, edge.pos - 6, a, 2, b - a, '#d0a06f'); rect(c, edge.pos + 5, a, 5, b - a, '#301d29'); rect(c, edge.pos + 9, a, 2, b - a, '#e0bc82');
           }
         };
         merged.forEach(g => { wall(start, g[0]); this._door(c, horizontal, edge.pos, g[0], g[1]); start = g[1]; }); wall(start, edge.b);
       });
-      // A brass room plaque on the upper moulding, away from the walk path.
-      const label = r.name || ROOM_NAMES[r.id] || r.id || '저택';
-      const pw = Math.min(w - 32, Math.max(64, String(label).length * 12 + 20));
-      frame(c, x + w / 2 - pw / 2, y - 13, pw, 22, '#31574a', '#baa16b'); text(c, label, x + w / 2, y - 2, 11, '#f0dfb5');
     }
 
     _door(c, horizontal, pos, a, b) {
@@ -614,11 +719,12 @@
       if (!world.rooms.length) this._emptyScene(c, target);
       const pending = this._pending(state), playing = ['playing', 'discussion', 'voting'].includes(phase);
       const ghost = !!(me && me.alive === false), mafia = !!(me && me.role === 'mafia');
-      const radius = !playing || ghost ? Infinity : mafia ? (state.sabotage === 'lights' ? 440 : 550) : (state.sabotage === 'lights' ? 125 : 365);
-      const inVision = p => !me || !Number.isFinite(radius) || Math.hypot(p.x - me.x, p.y - me.y) < radius + 24;
+      const radius = !playing || ghost ? Infinity : mafia ? (state.sabotage === 'lights' ? 300 : 380) : (state.sabotage === 'lights' ? 105 : 300);
+      // AI teammates remain visible across the mansion so they do not appear to vanish at distant room edges. Human opponents still obey the normal vision radius.
+      const inVision = p => !!p.bot || !me || !Number.isFinite(radius) || Math.hypot(p.x - me.x, p.y - me.y) < radius + 24;
       const entities = [];
       this._repairPanels(c, state, now, me);
-      (state.bodies || []).forEach(body => { if (inVision(body)) entities.push({ y: body.y, draw: () => this._body(c, body) }); });
+      (state.bodies || []).forEach(body => { if (inVision(body)) entities.push({ y: body.y, draw: () => { const lift = world.stairLift ? world.stairLift(body.x, body.y) : 0; c.save(); c.translate(0, lift); this._body(c, body); c.restore(); } }); });
       const players = Array.isArray(state.players) ? state.players.map(p => me && p.id === me.id ? me : p) : [];
       if (me && !players.some(p => p.id === me.id)) players.push(me);
       const liveIds = new Set();
@@ -641,19 +747,34 @@
           else { pos.fromX = pos.x; pos.fromY = pos.y; }
           pos.toX = p.x; pos.toY = p.y; pos.t0 = now;
         }
-        const k = Math.min(1, (now - pos.t0) / pos.dur);
+        const rawK = Math.min(1, Math.max(0, (now - pos.t0) / pos.dur));
+        const k = rawK * rawK * (3 - 2 * rawK);
         pos.x = pos.fromX + (pos.toX - pos.fromX) * k; pos.y = pos.fromY + (pos.toY - pos.fromY) * k;
-        const px = self ? p.x : pos.x, py = self ? p.y : pos.y;
+        // The local player is client-predicted every animation frame, so use a
+        // critically-damped visual follow instead of restarting snapshot interpolation.
+        if (self) {
+          const follow = 1 - Math.exp(-dt / 38);
+          pos.x += (p.x - pos.x) * follow;
+          pos.y += (p.y - pos.y) * follow;
+        }
+        const px = pos.x, py = pos.y;
+        const lift = world.stairLift ? world.stairLift(px, py) : 0;
         entities.push({ y: py, draw: () => {
+          c.save(); c.translate(0, lift);
           if (self) { ellipse(c, px, py + 2, 20, 8, '#edd39338'); c.strokeStyle = '#e4c98688'; c.lineWidth = 1; c.beginPath(); c.ellipse(px, py + 2, 19, 7, 0, 0, Math.PI * 2); c.stroke(); }
           animal(c, px, py, p.color, { self, ghost: p.alive === false, moving: now - pos.movedAt < 145, time: now + colorIndex(p.color) * 97, facing: pos.facing, reduced: this.reducedMotion, style: (root.MimiStyles && root.MimiStyles[p.id]) || (self ? root.MimiStyle : null) });
           this._name(c, p, px, py, self);
+          c.restore();
         } });
       });
       this._positions.forEach((_, id) => { if (!liveIds.has(id)) this._positions.delete(id); });
       entities.sort((a, b) => a.y - b.y).forEach(e => e.draw());
       // Mission signs are drawn after sprites so tall props never hide a destination.
       pending.forEach(s => this._taskMarker(c, s, now, me));
+      if (mafia && phase === 'playing' && !ghost && me && Array.isArray(me.spoilable)) {
+        const ids = new Set(me.spoilable.map(String));
+        (world.stations || []).forEach(s => { if (ids.has(String(s.id))) this._spoilMarker(c, s, now, me); });
+      }
       if (mafia && playing) (world.vents || []).forEach(v => { c.strokeStyle = '#d79a8277'; c.lineWidth = 2; c.strokeRect(v.x - 24, v.y - 15, 48, 30); });
       c.restore();
       this._darkness(me, radius, state, now);
@@ -663,7 +784,28 @@
       if (options && options.map) this._map(state, pending, true);
       else if (world.rooms.length) this._map(state, pending, false);
       if (state.sabotage === 'reactor' && phase === 'playing') this._reactorBorder(now);
+      this._stairFade(me, now, world);
       this._screenContext();
+    }
+
+    // 계단 끝에 가까워지면 화면이 어두워졌다가, 반대편 층에 도착하면 다시 밝아져요. (층이 바뀌는 순간을 자연스럽게 이어 줘요.)
+    _stairFade(me, now, world) {
+      if (this.reducedMotion || !me || !world.stairGeom || !world.floorOf) return;
+      const floor = world.floorOf(me.y);
+      if (this._fadeFloor && this._fadeFloor !== floor) this._fadeAt = now;
+      this._fadeFloor = floor;
+      let alpha = 0;
+      const G = world.stairGeom, near = 30;
+      (world.stairs || []).forEach(st => {
+        const lo = st.low, hi = st.high;
+        if (me.x < lo.x || me.x > lo.x + lo.w) return;
+        let dist = Infinity;
+        if (me.y >= lo.y && me.y <= lo.y + lo.h) dist = me.y - (lo.y + G.T);
+        else if (me.y >= hi.y && me.y <= hi.y + hi.h) dist = (hi.y + hi.h - G.T) - me.y;
+        if (dist < near) alpha = Math.max(alpha, Math.min(1, (near - dist) / near) * .85);
+      });
+      if (this._fadeAt && now - this._fadeAt < 320) alpha = Math.max(alpha, (1 - (now - this._fadeAt) / 320) * .7);
+      if (alpha > .01) { const c = this._screenContext(); c.globalAlpha = alpha; rect(c, 0, 0, this.width, this.height, '#0a0705'); c.globalAlpha = 1; }
     }
 
     _name(c, p, x, y, self) {
@@ -697,6 +839,21 @@
       }
     }
 
+    // 마피아 전용: 시민이 이미 완료한 미션을 붉은 체크 표시로 알려 줘요.
+    _spoilMarker(c, s, now, me) {
+      const bob = this.reducedMotion ? 0 : Math.round(Math.sin(now / 300 + finite(s.id, 0)) * 2);
+      const x = s.x, y = s.y - 58 + bob, near = me && Math.hypot(s.x - me.x, s.y - me.y) < 100;
+      ellipse(c, x, s.y + 10, 25, 9, '#c7584630');
+      c.strokeStyle = '#d9695a'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, s.y + 8, near ? 27 : 23, near ? 10 : 8, 0, 0, Math.PI * 2); c.stroke();
+      frame(c, x - 10, y - 13, 20, 22, '#e08a7a', '#5a2a22');
+      c.strokeStyle = '#fff2e6'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 5, y - 2); c.lineTo(x - 1, y + 3); c.lineTo(x + 6, y - 7); c.stroke();
+      if (near) {
+        const missions = root.MimiMissions || [], mission = Array.isArray(missions) ? missions.find(m => String(m.id) === String(s.id)) : null;
+        const label = `[G] 망치기 · ${mission && mission.title || '완료된 미션'}`; const width = Math.min(260, String(label).length * 11 + 30);
+        frame(c, x - width / 2, y - 39, width, 22, '#f2d3c8', '#b5594a'); text(c, label, x, y - 28, 10, '#5a2a22', 'center', 800);
+      }
+    }
+
     _darkness(me, radius, state) {
       if (!me || !Number.isFinite(radius) || !this._dark) return;
       const d = this._dark.getContext('2d'); if (!d) return;
@@ -716,7 +873,21 @@
       const c = this._screenContext(); c.drawImage(this._dark, 0, 0, this.width, this.height);
     }
 
+    _viaStairs(me, s) {
+      const w = this._world, myFloor = w.floorOf(me.y);
+      let best = null, cost = Infinity;
+      (w.stairs || []).forEach(st => {
+        const near = myFloor === 1 ? st.low : st.high, far = myFloor === 1 ? st.high : st.low;
+        const cx = near.x + near.w / 2, cy = near.y + near.h / 2, total = Math.hypot(me.x - cx, me.y - cy) + Math.hypot(far.arrive.x - s.x, far.arrive.y - s.y);
+        if (total < cost) { cost = total; best = { x: cx, y: cy }; }
+      });
+      return best || s;
+    }
+
     _direction(pending, me) {
+      const w = this._world;
+      // 다른 층에 있는 목표는 가장 알맞은 계단을 가리켜요.
+      if (w.floorOf && w.stairs && w.stairs.length) pending = pending.map(s => w.floorOf(s.y) === w.floorOf(me.y) ? s : this._viaStairs(me, s));
       let nearest = pending[0], distance = Infinity;
       pending.forEach(s => { const d = Math.hypot(s.x - me.x, s.y - me.y); if (d < distance) { distance = d; nearest = s; } });
       if (distance < 84) return;
@@ -732,7 +903,12 @@
     _map(snap, pending, large) {
       const c = this.ctx, world = this._world; if (!world.rooms.length) return;
       const phone = this.width < 520;
-      const ww = finite(world.width, 2400), wh = finite(world.height, 1700);
+      const meP = snap.me || (snap.players || [])[0];
+      const floor = world.floorOf && meP && Number.isFinite(meP.y) ? world.floorOf(meP.y) : 1;
+      const offY = floor === 2 ? finite(world.floorHeight, 0) : 0;
+      const onFloor = o => !world.floorOf || world.floorOf(o.y) === floor;
+      pending = pending.filter(onFloor);
+      const ww = finite(world.width, 2400), wh = finite(world.floorSpan, finite(world.height, 1700));
       const panelW = large ? Math.max(1, Math.min(this.width - 28, 830)) : (phone ? 122 : 174);
       const panelH = large ? Math.max(1, Math.min(this.height - 32, 635)) : 142;
       const x = large ? (this.width - panelW) / 2 : this.width - panelW - 14, y = large ? (this.height - panelH) / 2 : (this.width <= 720 ? 132 : 100);
@@ -740,32 +916,36 @@
       if (large) rect(c, 0, 0, this.width, this.height, '#071c1bc9');
       frame(c, x + 3, y + 4, panelW, panelH, '#081e1bb0', '#081e1bb0'); frame(c, x, y, panelW, panelH, '#183b33f5', '#bba16b');
       rect(c, x + 3, y + 3, panelW - 6, 3, '#d7c08d55');
-      text(c, large ? '저택 안내도' : 'MANSION', x + (large ? 18 : 10), y + 18, large ? 18 : 10, '#eddfb9', 'left', 800);
+      text(c, (large ? '저택 안내도' : 'MANSION') + (world.floorOf ? (large ? ` · ${floor}층` : ` ${floor}F`) : ''), x + (large ? 18 : 10), y + 18, large ? 18 : 10, '#eddfb9', 'left', 800);
       text(c, large ? '[M] 닫기' : 'M', x + panelW - 12, y + 18, large ? 11 : 9, '#baa778', 'right');
       const top = large ? 50 : 33, bottom = large ? 42 : 18, pad = large ? 18 : 8;
       const scale = Math.min(Math.max(1, panelW - pad * 2) / ww, Math.max(1, panelH - top - bottom) / wh);
       const ox = x + (panelW - ww * scale) / 2, oy = y + top + (panelH - top - bottom - wh * scale) / 2;
       c.save(); c.beginPath(); c.rect(x + 4, y + top - 2, panelW - 8, Math.max(1, panelH - top - bottom + 4)); c.clip();
-      (world.corridors || []).forEach(r => rect(c, ox + r.x * scale, oy + r.y * scale, Math.max(2, r.w * scale), Math.max(2, r.h * scale), '#66816a'));
-      world.rooms.forEach((r, i) => {
-        const rx = ox + r.x * scale, ry = oy + r.y * scale, rw = r.w * scale, rh = r.h * scale;
+      (world.corridors || []).filter(onFloor).forEach(r => rect(c, ox + r.x * scale, oy + (r.y - offY) * scale, Math.max(2, r.w * scale), Math.max(2, r.h * scale), '#66816a'));
+      world.rooms.filter(onFloor).forEach((r, i) => {
+        const rx = ox + r.x * scale, ry = oy + (r.y - offY) * scale, rw = r.w * scale, rh = r.h * scale;
         frame(c, rx, ry, rw, rh, ['#55775e', '#607760', '#647c64', '#516f61'][i % 4], '#b5ad7d');
-        if (large && rw > 44 && rh > 24) text(c, r.name || ROOM_NAMES[r.id] || r.id, rx + rw / 2, ry + rh / 2, Math.max(8, Math.min(phone ? 9 : 12, rw / 7)), '#f3e7c8');
       });
       pending.forEach(s => {
-        const sx = ox + s.x * scale, sy = oy + s.y * scale, size = large ? 5 : 2;
+        const sx = ox + s.x * scale, sy = oy + (s.y - offY) * scale, size = large ? 5 : 2;
         poly(c, [[sx, sy - size - 1], [sx + size + 1, sy], [sx, sy + size + 1], [sx - size - 1, sy]], '#53482b'); poly(c, [[sx, sy - size], [sx + size, sy], [sx, sy + size], [sx - size, sy]], '#f5d67d');
       });
+      (world.stairs || []).forEach(st => {
+        const e = floor === 1 ? st.low : st.high, sx = ox + (e.x + e.w / 2) * scale, sy = oy + (e.y + e.h / 2 - offY) * scale, size = large ? 6 : 3;
+        poly(c, floor === 1 ? [[sx, sy - size], [sx + size, sy + size], [sx - size, sy + size]] : [[sx, sy + size], [sx + size, sy - size], [sx - size, sy - size]], '#f7e6b0');
+        if (large) text(c, '계단', sx, sy + 15, 10, '#f3e7c8');
+      });
       const meeting = world.meeting;
-      if (large && meeting) { const px = ox + meeting.x * scale, py = oy + meeting.y * scale; frame(c, px - 4, py - 4, 8, 8, '#c78870', '#eed4a2'); }
-      this._repairTargets(snap).forEach(p => {
-        const px = ox + p.x * scale, py = oy + p.y * scale, size = large ? 6 : 3;
+      if (large && meeting && onFloor(meeting)) { const px = ox + meeting.x * scale, py = oy + (meeting.y - offY) * scale; frame(c, px - 4, py - 4, 8, 8, '#c78870', '#eed4a2'); }
+      this._repairTargets(snap).filter(onFloor).forEach(p => {
+        const px = ox + p.x * scale, py = oy + (p.y - offY) * scale, size = large ? 6 : 3;
         frame(c, px - size, py - size, size * 2, size * 2, '#d67d59', '#f5d4a0');
         if (large) text(c, '수리', px, py - 15, 10, '#ffd8a1');
       });
       const me = snap.me || (snap.players || [])[0];
       if (me && Number.isFinite(me.x) && Number.isFinite(me.y)) {
-        const px = ox + me.x * scale, py = oy + me.y * scale;
+        const px = ox + me.x * scale, py = oy + (me.y - offY) * scale;
         ellipse(c, px, py, large ? 7 : 4, large ? 7 : 4, '#1b4136'); ellipse(c, px, py, large ? 5 : 3, large ? 5 : 3, '#faf0ce'); ellipse(c, px, py, large ? 2 : 1, large ? 2 : 1, '#d59570');
         if (large) text(c, '나', px, py - 14, 10, '#fff0c4');
       }
@@ -780,10 +960,10 @@
       if (typeof world.roomAt === 'function') { try { room = world.roomAt(me.x, me.y); } catch (_) { /* Partial world modules remain drawable. */ } }
       if (typeof room === 'string') room = world.rooms.find(r => r.id === room) || { name: ROOM_NAMES[room] || room };
       if (!room) room = world.rooms.find(r => me.x >= r.x && me.x <= r.x + r.w && me.y >= r.y && me.y <= r.y + r.h);
-      const label = room && (room.name || ROOM_NAMES[room.id]) || '저택 복도';
+      const label = room && (room.name || ROOM_NAMES[room.id]) || (world.floorOf && world.floorOf(me.y) === 2 ? '2층 복도' : '저택 복도');
       const c = this.ctx, w = Math.min(this.width - 28, 145), x = 14, y = 14;
       frame(c, x, y, w, 39, '#193c32e8', '#a994625c'); rect(c, x + 9, y + 10, 3, 17, BRASS); text(c, label, x + 21, y + 15, 12, '#eee1ba', 'left', 800);
-      text(c, ghost ? '유령 · 자유롭게 이동' : snap.sabotage === 'lights' ? '정전 · 시야가 좁아요' : mafia ? '은밀한 발걸음' : '작은 단서를 찾아요', x + 21, y + 29, 8, '#b2bea0', 'left', 500);
+      text(c, ghost ? '영혼 · 자유롭게 이동' : snap.sabotage === 'lights' ? '정전 · 시야가 좁아요' : mafia ? '은밀한 발걸음' : '작은 단서를 찾아요', x + 21, y + 29, 8, '#b2bea0', 'left', 500);
     }
 
     _reactorBorder(now) {

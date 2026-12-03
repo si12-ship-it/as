@@ -86,7 +86,7 @@
   const keys = new Set();
   const tips = [
     '너무 조용한 친구가 있다면… 한 번쯤 의심해 보세요.',
-    '유령이 되어도 끝이 아니에요. 남은 미션으로 친구들을 도와주세요.',
+    '영혼이 되어도 끝이 아니에요. 남은 미션으로 친구들을 도와주세요.',
     '노란 미션 표식을 따라가면 저택에서도 길을 잃지 않아요.',
     '아무도 보지 않았다고요? 작은 목격자가 있었을지도 몰라요.',
     '정전이 되면 전기실로! 혼자 움직일 때는 주위를 살펴보세요.',
@@ -310,39 +310,55 @@
     $('game-room').textContent = 'ROOM ' + snap.code + (socket && socket.local ? ' · OFFLINE' : ' · ONLINE');
     const progress = Math.round((snap.progress || 0) * 100);
     $('progress-label').textContent = progress + '%'; $('progress-fill').style.width = progress + '%';
-    $('role-label').textContent = (me.alive === false ? '유령 · ' : '') + roleName(me);
+    $('role-label').textContent = (me.alive === false ? '영혼 · ' : '') + roleName(me);
     $('role-label').classList.toggle('mafia', me.role === 'mafia');
     $('role-label').classList.toggle('doctor', me.job === 'doctor');
     $('role-label').classList.toggle('police', me.job === 'police');
     $('ghost-label').classList.toggle('hidden', me.alive !== false);
+    document.body.classList.toggle('is-ghost', me.alive === false);
     const tasks = me.tasks || []; const done = me.done || [];
-    $('task-count').textContent = done.length + ' / ' + tasks.length;
-    const signature = JSON.stringify([tasks, done, me.role, me.job]);
+    const isMafia = me.role === 'mafia', spoilable = isMafia ? (me.spoilable || []) : [];
+    $('task-count').textContent = isMafia ? '완료됨 ' + spoilable.length + '개' : done.length + ' / ' + tasks.length;
+    const signature = JSON.stringify([tasks, done, me.role, me.job, spoilable]);
     if (taskSignature !== signature) {
       taskSignature = signature;
-      const left = tasks.filter(id => !done.includes(id));
-      $('task-list').innerHTML = left.map(id => {
-        const mission = window.MimiMissions.find(m => m.id === id);
-        if (!mission) return '';
-        return '<button type="button" class="task-item" data-task-id="' + id + '"><span>' + html(mission.title) + '</span></button>';
-      }).join('') + (tasks.length && !left.length ? '<p class="task-clear">모든 임무 완료! ✨</p>' : '');
-      $('task-list').querySelectorAll('[data-task-id]').forEach(item => item.addEventListener('click', () => action('use')));
+      if (isMafia) {
+        const places = window.MimiWorld.stations || [];
+        $('task-list').innerHTML = (spoilable.length
+          ? '<p class="task-sub">✔ 시민이 끝낸 미션 · 가까이에서 G로 망치기 (나도 직접 완수해야 해요)</p>' + spoilable.map(id => {
+            const mission = window.MimiMissions.find(m => m.id === id), st = places.find(s => s.id === id), room = st && window.MimiWorld.roomAt(st.x, st.y);
+            return mission ? '<button type="button" class="task-item spoil" data-task-id="' + id + '"><span>' + html(mission.title) + '</span><small>' + html(room ? room.name : '') + '</small></button>' : '';
+          }).join('')
+          : '<p class="task-sub">아직 시민이 끝낸 미션이 없어요. 완료된 미션이 생기면 여기와 맵에 표시돼요.</p>');
+        $('task-list').querySelectorAll('[data-task-id]').forEach(item => item.addEventListener('click', () => action('spoil')));
+      } else {
+        const left = tasks.filter(id => !done.includes(id));
+        $('task-list').innerHTML = left.map(id => {
+          const mission = window.MimiMissions.find(m => m.id === id);
+          if (!mission) return '';
+          return '<button type="button" class="task-item" data-task-id="' + id + '"><span>' + html(mission.title) + '</span></button>';
+        }).join('') + (tasks.length && !left.length ? '<p class="task-clear">모든 임무 완료! ✨</p>' : '');
+        $('task-list').querySelectorAll('[data-task-id]').forEach(item => item.addEventListener('click', () => action('use')));
+      }
     }
     $('task-list').classList.toggle('hidden', storage.get('tasks', 'true') !== 'true');
     const mafia = me.role === 'mafia' && me.alive !== false;
-    ['kill-btn', 'vent-btn', 'sabotage-btn'].forEach(id => $(id).classList.toggle('hidden', !mafia));
+    ['kill-btn', 'vent-btn', 'sabotage-btn', 'spoil-btn'].forEach(id => $(id).classList.toggle('hidden', !mafia));
     const cooldown = Math.ceil(me.killCooldown || 0);
     $('kill-btn').disabled = cooldown > 0;
     $('kill-btn').querySelector('strong').textContent = cooldown > 0 ? cooldown + '초' : '킬';
+    const spoilCd = Math.ceil(me.spoilCooldown || 0);
+    $('spoil-btn').disabled = spoilCd > 0;
+    $('spoil-btn').querySelector('strong').textContent = spoilCd > 0 ? spoilCd + '초' : '망치기';
     const room = window.MimiWorld.roomAt(me.x, me.y);
-    $('game-location').textContent = room ? (typeof room === 'string' ? room : room.name) : '저택 복도';
+    $('game-location').textContent = room ? (typeof room === 'string' ? room : room.name) : (window.MimiWorld.floorOf && window.MimiWorld.floorOf(me.y) === 2 ? '2층 복도' : '저택 복도');
     $('sabotage-alert').classList.toggle('hidden', !snap.sabotage);
     if (snap.sabotage) $('sabotage-alert').textContent = snap.sabotage === 'lights' ? '정전! 전기실 패널에서 E를 눌러 복구하세요.' : '원자로 위기 · ' + Math.max(0, Math.ceil(snap.sabotageLeft || 0)) + '초 · 보일러실·작업실에서 두 명이 E / 사용 버튼을 꾹 누르세요!';
   }
   const ROLE_INTRO = {
-    mafia: { icon: '🔪', name: '마피아', cls: 'mafia', lines: ['시민들 몰래 한 명씩 탈락시키세요.', 'Q 킬 · V 벤트 · F 방해를 쓸 수 있어요.', '미션은 연기일 뿐! 들키지 마세요.'] },
+    mafia: { icon: '🔪', name: '마피아', cls: 'mafia', lines: ['시민들 몰래 한 명씩 탈락시키세요.', 'Q 킬 · V 벤트 · F 방해 · G 미션 망치기를 쓸 수 있어요.', '시민이 끝낸 미션 장소에서 G를 누르면 그 미션을 다시 해야 해요.', '미션은 연기일 뿐! 들키지 마세요.'] },
     doctor: { icon: '💊', name: '의사', cls: 'doctor', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [살리기]로 보호해요.', '살린 친구는 다음 회의 전까지 마피아가 공격해도 한 번은 죽지 않아요.'] },
-    police: { icon: '🔍', name: '경찰', cls: 'police', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [조사]하면 힌트를 받아요.', '힌트는 틀릴 수도 있으니 잘 판단하세요.'] },
+    police: { icon: '🔍', name: '경찰', cls: 'police', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [조사]하면 그 사람이 마피아인지 정확히 알 수 있어요. (한 게임에 2번)', '결과는 나만 볼 수 있어요. 친구들을 설득할 때는 정체가 드러나지 않게 조심하세요.'] },
     citizen: { icon: '🧑', name: '시민', cls: 'citizen', lines: ['저택의 미션 12개를 완수하세요.', '수상한 친구를 보면 신고하고 투표해요.', '마피아를 모두 찾아내면 승리!'] }
   };
   let roleTimer = 0;
@@ -362,17 +378,7 @@
     clearInterval(roleTimer);
     roleTimer = setInterval(() => { left -= 1; const el = $('role-left'); if (el) el.textContent = left; if (left <= 0) hideRoleIntro(); }, 1000);
   }
-  // 서버 규칙(능력을 먼저 써야 투표 가능)은 그대로 두고, 클라이언트가 자동으로 능력을 먼저 보내 줘요.
-  function castVote(target) {
-    const me = snapshot && snapshot.me;
-    if (me && me.job && !me.pick && me.alive !== false) {
-      const alive = snapshot.players.filter(p => p.alive !== false);
-      const other = alive.find(p => p.id !== me.id);
-      const pickId = me.job === 'doctor' ? me.id : (target !== 'skip' && target !== me.id ? target : other && other.id);
-      if (pickId) emit('pick', { target: pickId });
-    }
-    emit('vote', { target });
-  }
+  function castVote(target) { emit('vote', { target }); }
   function renderMeeting(snap) {
     const active = snap.phase === 'discussion' || snap.phase === 'voting';
     $('meeting-overlay').classList.toggle('hidden', !active);
@@ -384,18 +390,27 @@
     const votes = meeting.votes || {};
     const voted = votes[snap.me.id];
     const job = snap.me.job || null, alive = snap.me.alive !== false, myPick = snap.me.pick || null, hint = snap.me.hint || null;
-    const canAbility = snap.phase === 'voting' && alive && !!job && !myPick;
+    const policeLeft = Math.max(0, 2 - (Array.isArray(snap.me.hintLog) ? snap.me.hintLog.length : 0));
+    const canAbility = snap.phase === 'voting' && alive && !!job && !myPick && !(job === 'police' && policeLeft <= 0);
     const abilityTip = job === 'doctor' ? '💊 살리고 싶은 친구 아래 [살리기]를 눌러요.' : '🔍 조사하고 싶은 친구 아래 [조사]를 눌러요.';
-    $('vote-help').textContent = !alive ? '유령 채팅은 유령 친구들에게만 보여요.' : snap.phase === 'discussion' ? (job ? '25초간 단서를 나눠요. 투표 때 능력도 쓸 수 있어요.' : '25초간 단서를 나누고, 이어서 투표해요.') : voted ? '투표를 마쳤어요. 다른 친구들을 기다려요.' : '의심스러운 친구를 눌러 투표하거나 기권하세요.' + (canAbility ? ' ' + abilityTip : '');
+    $('vote-help').textContent = !alive ? '영혼 채팅은 영혼 친구들에게만 보여요.' : snap.phase === 'discussion' ? (job ? '25초간 단서를 나눠요. 투표 때 능력도 쓸 수 있어요.' : '25초간 단서를 나누고, 이어서 투표해요.') : voted ? '투표를 마쳤어요. 다른 친구들을 기다려요.' : '의심스러운 친구를 눌러 투표하거나 기권하세요.' + (canAbility ? ' ' + abilityTip : '');
     $('skip-vote').disabled = snap.phase !== 'voting' || !alive || !!voted;
     const pickedPlayer = myPick ? snap.players.find(p => p.id === myPick) : null;
     const box = $('ability-box') || document.createElement('div');
-    if (alive && job && snap.phase === 'voting') {
+    const hintLog = Array.isArray(snap.me.hintLog) ? snap.me.hintLog : [];
+    if (alive && job && (snap.phase === 'voting' || (job === 'police' && hintLog.length))) {
       const toneIcon = { warn: '⚠️', calm: '🍀', unsure: '❔' };
       box.className = 'ability-box ' + job;
-      box.innerHTML = job === 'doctor'
-        ? '<b>💊 의사</b><span>' + (pickedPlayer ? html(pickedPlayer.name) + ' 님을 보호해요. 다음 회의 전까지 마피아의 공격을 한 번 막아줘요.' : '투표하면 능력이 자동으로 쓰여요. 원하면 먼저 카드 아래 버튼으로 대상을 고르세요.') + '</span>'
-        : '<b>🔍 경찰</b><span>' + (pickedPlayer && hint ? html(pickedPlayer.name) + ' 님: ' + (toneIcon[hint.tone] || '❔') + ' ' + html(hint.text) + ' <small>(힌트는 틀릴 수도 있어요)</small>' : '투표하면 능력이 자동으로 쓰여요. 원하면 먼저 카드 아래 버튼으로 대상을 고르세요.') + '</span>';
+      if (job === 'doctor') {
+        box.innerHTML = '<b>💊 의사</b><span>' + (pickedPlayer ? html(pickedPlayer.name) + ' 님을 보호해요. 다음 회의 전까지 마피아의 공격을 한 번 막아줘요.' : '살리고 싶은 친구 아래 [💊 살리기]를 눌러 보호할 사람을 정해요. 안 정해도 투표는 할 수 있어요.') + '</span>';
+      } else {
+        const current = pickedPlayer && hint
+          ? '<div class="hint-now">' + (toneIcon[hint.tone] || '❔') + ' ' + html(hint.text) + '</div>'
+          : '<div class="hint-now">' + (policeLeft <= 0 ? '조사 기회를 모두 사용했어요. 아래 기록으로 추리하세요.' : snap.phase === 'voting' ? '조사하고 싶은 친구 아래 [조사]를 눌러 마피아인지 확인하세요. (투표만 해도 기회는 줄지 않아요)' : '투표 시간에 [조사]로 한 명을 확인할 수 있어요. 아래는 지난 조사 기록이에요.') + '</div>';
+        const past = hintLog.slice().reverse().filter((h, i) => !(i === 0 && pickedPlayer && hint && h.target === hint.target && h.text === hint.text)).slice(0, 5)
+          .map(h => '<li>' + (toneIcon[h.tone] || '❔') + ' ' + html(h.text) + '</li>').join('');
+        box.innerHTML = '<b>🔍 경찰 · 남은 조사 ' + policeLeft + '/2</b><div class="hint-wrap">' + current + (past ? '<ul class="hint-log"><li class="hint-title">📒 조사 기록</li>' + past + '</ul>' : '') + '</div>';
+      }
     } else { box.className = 'ability-box hidden'; box.innerHTML = ''; }
     const signature = JSON.stringify([snap.phase, snap.players.map(p => [p.id, p.name, p.color, p.alive]), voted, votes, canAbility, myPick]);
     if (signature !== meetingSignature) {
@@ -416,10 +431,10 @@
     if (nextChatSignature !== chatSignature) {
       chatSignature = nextChatSignature;
       const box = $('chat-messages'); const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 50;
-      box.innerHTML = messages.map(m => '<div class="chat-line ' + (m.ghost ? 'ghost' : '') + '"><b>' + html(m.name) + (m.ghost ? ' · 유령' : '') + '</b>' + html(m.text) + '</div>').join('');
+      box.innerHTML = messages.map(m => '<div class="chat-line ' + (m.ghost ? 'ghost' : '') + '"><b>' + html(m.name) + (m.ghost ? ' · 영혼' : '') + '</b>' + html(m.ghost ? String(m.text).replace(/유령/g, '영혼') : m.text) + '</div>').join('');
       if (bottom) box.scrollTop = box.scrollHeight;
     }
-    $('chat-input').placeholder = snap.me.alive === false ? '유령 친구들과 이야기해요' : '어디에서 누구를 봤나요?';
+    $('chat-input').placeholder = snap.me.alive === false ? '영혼 친구들과 이야기해요' : '어디에서 누구를 봤나요?';
   }
   $('chat-form').onsubmit = event => {
     event.preventDefault(); const text = $('chat-input').value.trim();
@@ -473,14 +488,15 @@
       }
     });
     socket.on('snap', handleSnapshot);
-    socket.on('notice', message => toast(typeof message === 'string' ? message : message.text || '저택에서 새로운 소식이 왔어요.'));
+    socket.on('died', data => showDeath(data && data.cause));
+    socket.on('notice', message => { const note = typeof message === 'string' ? message : message.text || '저택에서 새로운 소식이 왔어요.'; toast(note.replace(/유령/g, '영혼')); });
     socket.on('errorMsg', message => toast(typeof message === 'string' ? message : message.text || '요청을 처리하지 못했어요.'));
     socket.on('mission', data => {
       if (!snapshot || snapshot.phase !== 'playing' || missionOpen) return;
       const id = typeof data === 'number' ? data : data.id;
       missionOpen = true; stopInput();
       const opened = window.MimiGames && window.MimiGames.open(id, () => {
-        missionOpen = false; emit('missionDone', { id }); beep('success'); toast('미션 완료! 한 걸음 더 가까워졌어요.');
+        missionOpen = false; emit('missionDone', { id }); beep('success'); toast(snapshot && snapshot.me && snapshot.me.role === 'mafia' ? '미션 수행 완료!' : '미션 완료! 한 걸음 더 가까워졌어요.');
       }, () => { missionOpen = false; });
       if (!opened) { missionOpen = false; toast('미니게임을 불러오지 못했어요. 다시 가까이에서 눌러 주세요.'); }
     });
@@ -509,6 +525,18 @@
     document.head.appendChild(script);
   }
 
+  let deathTimer = 0;
+  function showDeath(cause) {
+    let box = document.getElementById('death-overlay');
+    if (!box) { box = document.createElement('div'); box.id = 'death-overlay'; box.setAttribute('role', 'alert'); document.body.appendChild(box); }
+    const killed = cause !== 'vote';
+    box.innerHTML = '<div class="death-card"><span class="death-icon">💀</span><h2>' + (killed ? '당신은 탈락했어요!' : '당신은 추방되었어요!') + '</h2><p>' +
+      (killed ? '마피아에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 벽을 통과하며 미션을 계속해 친구들을 도와주세요.</p></div>';
+    box.className = 'show';
+    try { beep('alert'); } catch (_) {}
+    clearTimeout(deathTimer);
+    deathTimer = setTimeout(() => { box.className = ''; }, 3800);
+  }
   function action(event) {
     if (!snapshot || snapshot.phase !== 'playing' || missionOpen || roleOpen() || $('common-dialog').open) return;
     if (event === 'sabotage') {
@@ -521,16 +549,26 @@
   }
   function toggleMap() { if (snapshot && snapshot.phase === 'playing') { mapOpen = !mapOpen; stopInput(); } }
   $('map-btn').onclick = toggleMap;
-  $('use-btn').onclick = () => action('use'); $('kill-btn').onclick = () => action('kill'); $('report-btn').onclick = () => action('report'); $('vent-btn').onclick = () => action('vent'); $('sabotage-btn').onclick = () => action('sabotage');
+  $('use-btn').onclick = () => action('use'); $('kill-btn').onclick = () => action('kill'); $('report-btn').onclick = () => action('report'); $('vent-btn').onclick = () => action('vent'); $('sabotage-btn').onclick = () => action('sabotage'); $('spoil-btn').onclick = () => action('spoil');
   $('use-btn').addEventListener('pointerdown', event => {
     repairButtonHeld = true;
     if (event.pointerId !== undefined) $('use-btn').setPointerCapture(event.pointerId);
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(event => $('use-btn').addEventListener(event, () => { repairButtonHeld = false; }));
+  // 한글 입력 상태에서도 E/WASD가 동작하도록 물리 키(event.code) 기준으로 키 이름을 만들어요.
+  function keyOf(event) {
+    const code = event.code || '';
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (code === 'Space') return ' ';
+    if (code === 'Escape') return 'escape';
+    if (code === 'Enter' || code === 'NumpadEnter') return 'enter';
+    if (/^Arrow(Up|Down|Left|Right)$/.test(code)) return code.toLowerCase();
+    return String(event.key || '').toLowerCase();
+  }
   const moveKeys = ['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
-  const keyActions = { e: 'use', ' ': 'use', q: 'kill', r: 'report', v: 'vent', f: 'sabotage' };
+  const keyActions = { e: 'use', ' ': 'use', q: 'kill', r: 'report', v: 'vent', f: 'sabotage', g: 'spoil' };
   document.addEventListener('keydown', event => {
-    const key = event.key.toLowerCase();
+    const key = keyOf(event);
     if (roleOpen()) { if (['enter', ' ', 'e', 'escape'].includes(key)) { event.preventDefault(); hideRoleIntro(); } return; }
     if (['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName) || missionOpen || practiceOpen || $('common-dialog').open) return;
     if (!snapshot || snapshot.phase !== 'playing') return;
@@ -542,7 +580,7 @@
     else if (keyActions[key]) action(keyActions[key]);
     else if (key === 'escape' && mapOpen) mapOpen = false;
   });
-  document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+  document.addEventListener('keyup', event => keys.delete(keyOf(event)));
   window.addEventListener('blur', stopInput);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
   let lastCanvasUse = 0;

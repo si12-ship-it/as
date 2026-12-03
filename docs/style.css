@@ -298,3 +298,86 @@ dialog .color-swatch{height:32px}
 .cz-color{height:28px;border:3px solid #100b08;border-radius:0;cursor:pointer;padding:0}
 .cz-color.on{border-color:#f2e7d2;box-shadow:0 0 0 3px #c77a70}
 .cz-sw .cz-opt{grid-column:span 2;padding:3px 6px}
+
+/* 경찰 조사 기록 */
+.ability-box.police{align-items:flex-start}
+.ability-box .hint-wrap{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ability-box .hint-now{font-size:13px;line-height:1.5}
+.ability-box .hint-log{list-style:none;margin:0;padding:6px 0 0;border-top:2px dashed #6b5636;font-size:12px;line-height:1.5;color:#c3aa86}
+.ability-box .hint-log li{margin:2px 0}
+.ability-box .hint-log b{display:inline;padding:0;background:none;color:#f2e7d2;font-size:12px}
+.ability-box .hint-log .hint-title{color:#e2c27a;font-size:11px}
+/* 탈락 알림 */
+#death-overlay{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;visibility:hidden;background:radial-gradient(circle,rgba(60,8,8,.35),rgba(20,0,0,.8));transition:opacity .35s}
+#death-overlay.show{opacity:1;visibility:visible}
+#death-overlay .death-card{text-align:center;color:#f2e7d2;background:#33251b;border:4px solid #c77a70;box-shadow:6px 6px 0 #07050f;padding:28px 36px;max-width:min(420px,90vw);animation:deathIn .45s steps(5)}
+#death-overlay .death-icon{font-size:56px;display:block}
+#death-overlay h2{margin:8px 0 10px;font-size:26px;color:#e8a199}
+#death-overlay p{margin:0;font-size:14px;line-height:1.7}
+@keyframes deathIn{from{transform:scale(.6);opacity:0}}
+/* 유령 상태: 화면을 차갑고 흐리게 */
+body.is-ghost #game-canvas{filter:grayscale(.65) brightness(.92) contrast(1.05)}
+body.is-ghost .role-label::before{content:'💀 '}
+body.is-ghost #ghost-label{color:#e8a199;font-weight:700}
+@media(prefers-reduced-motion:reduce){#death-overlay .death-card{animation:none}}
+
+/* ===== 게임 HUD 픽셀 UI (노치 모서리 + 입체 베벨) ===== */
+#game-screen{--pxf:"Galmuri11","Galmuri9","DungGeunMo","Neo둥근모","Courier New","Noto Sans KR",monospace;--edge:#100b08;--gold:#d2a95c}
+.game-top,.action-btn,.game-icon,.mission-progress{font-family:var(--pxf);-webkit-font-smoothing:none;font-smooth:never;letter-spacing:0}
+.px-ico{display:block;width:40px;height:40px;image-rendering:pixelated;shape-rendering:crispEdges;flex-shrink:0}
+/* 공통 픽셀 패널: 모서리가 계단처럼 파인 테두리 */
+.mission-progress,.game-icon,.action-btn{border:0;border-radius:0;margin:4px;
+  box-shadow:0 -4px 0 0 var(--edge),0 4px 0 0 var(--edge),-4px 0 0 0 var(--edge),4px 0 0 0 var(--edge),
+    inset 4px 4px 0 0 var(--hi),inset -4px -4px 0 0 var(--lo),6px 10px 0 0 #00000055}
+/* 위쪽 배치: 진행도는 가운데, 버튼은 오른쪽 */
+.game-top{inset:14px 18px auto;justify-content:center}
+.game-top-actions{position:absolute;right:0;top:0;gap:10px}
+/* 미션 진행도 */
+.mission-progress{--hi:#6b4d36;--lo:#1f150e;width:min(380px,44vw);padding:12px 16px 14px;background:#3c2b1f;color:#f2e7d2}
+.mission-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#e2c27a;margin-bottom:9px}
+.mission-progress>div:first-child>span{display:flex;align-items:center;gap:8px}
+.mission-progress .mp-ico{width:22px;height:22px}
+.mission-progress b{font-family:var(--pxf);font-size:18px;color:#fff3d6;text-shadow:2px 2px 0 #100b08}
+.progress-track{position:relative;height:22px;background:#1a110b;border:0;border-radius:0;padding:0;overflow:visible;
+  box-shadow:0 -2px 0 0 #100b08,0 2px 0 0 #100b08,-2px 0 0 0 #100b08,2px 0 0 0 #100b08,inset 0 3px 0 0 #000000aa}
+.progress-track i{display:block;height:100%;border-radius:0;transition:width .5s steps(12);
+  background:repeating-linear-gradient(90deg,#a9d070 0 10px,#00000000 10px 12px),#6fa04a;
+  background-color:#6fa04a;box-shadow:inset 0 4px 0 0 #d8f0a8,inset 0 -4px 0 0 #3f6b2c}
+.progress-track::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#00000000 0 10px,#1a110b 10px 12px)}
+/* 상단 아이콘 버튼 */
+.game-icon{--hi:#8b6544;--lo:#2c1d12;width:60px;height:60px;padding:0;gap:0;flex-direction:column;background:#5a3f2a;color:#fff3d6}
+.game-icon .px-ico{width:36px;height:36px}
+.game-icon kbd{font-family:var(--pxf);font-size:10px;line-height:1;background:none;border:0;color:#e2c27a;padding:0;margin-top:1px}
+.game-icon:hover{filter:brightness(1.15)}
+.game-icon:active{transform:translate(0,4px);box-shadow:0 -4px 0 0 var(--edge),0 4px 0 0 var(--edge),-4px 0 0 0 var(--edge),4px 0 0 0 var(--edge),inset 4px 4px 0 0 var(--lo),inset -4px -4px 0 0 var(--hi)}
+/* 하단 행동 버튼: 콘솔 키캡 느낌 */
+.action-buttons{gap:18px;bottom:30px;right:30px}
+.action-btn{--hi:#8b6544;--lo:#2c1d12;width:84px;min-height:92px;padding:8px 0 22px;gap:0;background:#5a3f2a;color:#fff3d6;transition:none;justify-content:flex-start}
+.action-btn .px-ico{width:44px;height:44px;margin:2px auto 0}
+.action-btn strong{position:absolute;left:0;right:0;bottom:0;height:24px;display:flex;align-items:center;justify-content:center;font-family:var(--pxf);font-size:14px;font-weight:700;color:#fff3d6;text-shadow:2px 2px 0 #100b08;background:#00000066;box-shadow:inset 0 3px 0 0 #00000044}
+.action-btn kbd{position:absolute;right:-12px;top:-16px;font-family:var(--pxf);font-size:11px;line-height:1;background:#100b08;color:#fff3d6;border:0;border-radius:0;padding:4px 6px;box-shadow:inset 0 0 0 2px #d2a95c}
+.action-btn:hover:not(:disabled){filter:brightness(1.15)}
+.action-btn:active:not(:disabled){transform:translate(0,4px);box-shadow:0 -4px 0 0 var(--edge),0 4px 0 0 var(--edge),-4px 0 0 0 var(--edge),4px 0 0 0 var(--edge),inset 4px 4px 0 0 var(--lo),inset -4px -4px 0 0 var(--hi)}
+.action-btn:disabled{opacity:.55;filter:grayscale(.8) brightness(.85);cursor:not-allowed}
+#report-btn{--hi:#e6b85a;--lo:#7a5420;background:#c28b36}
+.primary-action{--hi:#b5d88a;--lo:#3f6b2c;background:#6fa04a;border:0;color:#fff3d6}
+.danger-action{--hi:#f0928c;--lo:#6e211f;background:#b4443e;border:0}
+#vent-btn{--hi:#a9c1e8;--lo:#2f4a78;background:#5f82b8}
+#sabotage-btn{--hi:#f0a860;--lo:#7a3f15;background:#c96e2c}
+@media(max-width:720px){
+  .game-top{inset:8px 10px auto}
+  .game-top-actions{position:static;order:2;gap:6px}
+  .mission-progress{width:100%;padding:8px 10px 10px}
+  .game-icon{width:48px;height:48px}.game-icon .px-ico{width:24px;height:24px}
+  .action-buttons{gap:12px;bottom:20px;right:18px;max-width:68%}
+  .action-btn{width:60px;min-height:70px;padding:5px 0 18px}
+  .action-btn .px-ico{width:32px;height:32px}
+  .action-btn strong{height:18px;font-size:11px}
+}
+.px-ico,button .px-ico{stroke:none!important;stroke-width:0!important;fill:none}
+
+#spoil-btn{--hi:#c9a6e8;--lo:#4a2d6b;background:#8a5fb0}
+
+.task-sub{margin:0 0 8px;font-size:12px;line-height:1.5;color:#c3aa86}
+.task-item.spoil{color:#e7a79a;display:flex;gap:6px;align-items:center}.task-item.spoil:before{content:'✔';color:#d9695a}.task-item.spoil small{margin-left:auto;color:#c3aa86;font-size:11px;white-space:nowrap}
