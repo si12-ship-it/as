@@ -743,7 +743,7 @@
     }
     // 계단을 끝까지 걸어 오르내리면 같은 높이의 반대편 토막으로 이어져요. (잠깐의 재사용 대기가 있어요.)
     function useStairs(p, time) {
-      if ((p.stairUntil || 0) > time) return;
+      if (!p.alive || (p.stairUntil || 0) > time) return;
       var hit = World.stairAt(p.x, p.y);
       if (!hit) return;
       p.x = hit.to.x; p.y = hit.to.y; p.stairUntil = time + 200;
